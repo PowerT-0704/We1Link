@@ -59,7 +59,10 @@
 
 ### 🦖 看小恐龙，知道网络怎么了
 
-<img src="docs/gallery/dinosaur.webp" width="100%" alt="小恐龙的四种状态，从左到右为正在连接、认证成功、恢复连接和夜间节能" />
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/gallery/dinosaur.webp" />
+  <img src="docs/gallery/dinosaur.svg" width="100%" alt="小恐龙的四种状态，从左到右为正在连接、认证成功、恢复连接和夜间节能" />
+</picture>
 
 连接成功时，它会跳起来。断线恢复时，它会探头张望。偏爱安静的界面，可以在应用设置中把角色切换为「简约」「静态」或「关闭」。
 
@@ -121,9 +124,9 @@ Remove-Item Env:WE1LINK_CHECK_ASAR
 
 <sub>头像由 <a href="https://contrib.rocks">contrib.rocks</a> 根据 GitHub 贡献记录更新。<a href="https://github.com/PowerT-0704/We1Link/graphs/contributors">查看完整列表</a></sub>
 
-## 📄 许可与致谢
+## 📄 作者与许可
 
-由 [PowerT0704](https://github.com/PowerT-0704) 开发与维护，采用 [MIT License](LICENSE)。感谢原项目作者 NingMeng123 及各协议适配贡献者。保留[历史版权通知](assets/licenses/Campus-Link-LICENSE.txt)和[第三方许可及来源](assets/licenses/README.md)。
+微连 We1Link 的作者与维护者是 [PowerT0704](https://github.com/PowerT-0704)。项目采用 [MIT License](LICENSE)，详见[版权声明](assets/licenses/Campus-Link-LICENSE.txt)和[第三方许可及来源](assets/licenses/README.md)。
 
 微连是独立开发的校园网辅助工具，与学校及网络服务商无官方隶属关系。账号、计费与设备数量限制由校方系统管理。
 
