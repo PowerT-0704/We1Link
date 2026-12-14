@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+<defs><linearGradient id="mint" x2=".7" y2="1"><stop stop-color="#49dcb7"/><stop offset="1" stop-color="#088877"/></linearGradient></defs>
+<rect width="256" height="256" rx="68" fill="url(#mint)"/>
+<g transform="translate(0 6)">
+<path d="M51 179Q4 151 54 136Q13 95 71 95Q54 42 107 70L112 171Z" fill="#b5ef86"/>
+<path d="M50 217Q45 180 56 133Q66 67 120 73Q151 74 165 114Q218 108 223 146Q230 190 160 191L139 191L145 221Q95 238 50 217" fill="#f6fff9"/>
+<path d="M91 226Q92 192 132 184L148 221Z" fill="#d6f5d5"/>
+<ellipse cx="124" cy="120" rx="9.5" ry="13" fill="#123f40"/><circle cx="127" cy="116" r="3" fill="white"/>
+<ellipse cx="100" cy="148" rx="15" ry="8" fill="#ffb7a4"/>
+<circle cx="200" cy="137" r="5" fill="#23635a"/>
+<path d="M137 156Q153 175 176 159" stroke="#144644" stroke-width="7" fill="none" stroke-linecap="round"/>
+<g fill="none" stroke="#fff7bf" stroke-width="12" stroke-linecap="round"><path d="M146 33Q198 28 222 74M157 57Q184 56 198 82"/></g><circle cx="171" cy="85" r="8" fill="#fff7bf"/>
+</g></svg>

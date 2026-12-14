@@ -1,0 +1,62 @@
+/* The previews use the four real compositions, with synthetic lines instead of account data. */
+.appearance-options {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 18px;
+  margin:18px 0 12px; color:inherit;
+}
+.appearance-options button {
+  padding:6px; background:var(--surface); border:1px solid var(--border);
+  border-radius:14px; text-align:left; color:inherit; min-width:0;
+}
+.appearance-options button[aria-checked=true] {
+  border-color:var(--green-dark); box-shadow:0 0 0 1px var(--green-dark);
+}
+.appearance-options button:hover { border-color:var(--green-dark); }
+.appearance-options button:focus-visible { outline:2px solid var(--green-dark); outline-offset:4px; }
+.option-label { display:flex; align-items:center; justify-content:space-between; padding:9px 7px 3px; font-weight:600; font-size:13px; }
+.option-label > span {
+  display:grid; place-items:center; width:17px; height:17px; border-radius:50%; border:1px solid var(--muted);
+}
+[aria-checked=true] > .option-label > span { color:var(--surface); background:var(--green-dark); border-color:transparent; }
+.window-mini {
+  --base:#f5f7f8; --panel:#fff; --stripe:#448e78; --hero:#e6f2eb;
+  display:flex; height:98px; overflow:hidden; border-radius:9px;
+  background:var(--base); border:1px solid #788da21a;
+}
+.mini-side { width:21%; padding:10px 4%; background:var(--panel); display:grid; gap:6px; align-content:center; }
+.mini-side i,.mini-body i::after,.mini-hero::before,.mini-hero::after,.mini-body i::before {
+  display:block; content:""; border-radius:3px; background:var(--stripe); height:4px; opacity:.24;
+}
+.mini-side i:first-child { width:14px; height:14px; border-radius:5px; opacity:1; }
+.mini-side i:nth-child(2) { opacity:.78; }
+.mini-main { flex:1; display:grid; padding:9px 5%; gap:6px; grid-template-rows:34px 1fr; }
+.mini-hero { background:var(--hero); position:relative; color:var(--stripe); border-radius:6px; padding:9px; }
+.mini-hero svg { position:absolute; right:10%; top:9px; }
+.mini-hero::before { width:34%; height:6px; opacity:.88; margin-bottom:5px; }
+.mini-hero::after { width:46%; }
+.mini-body,.mini-stats { display:grid; grid-template-columns:1.7fr 1fr; gap:6px; }
+.mini-body i,.mini-stats i { background:var(--panel); border-radius:5px; padding:7px; }
+.mini-body i::before { width:62%; margin-bottom:5px; }
+.mini-body i::after { width:85%; }
+[data-option=liquid] .window-mini { background:linear-gradient(113deg,#7bbbb2,#c8e4fc 47%,#adbff9); gap:5px; }
+[data-option=liquid] .mini-side { margin:4px; border-radius:8px; background:#ffffff69; border:1px solid #ffffffa1; }
+[data-option=liquid] .mini-main { margin-top:9px; background:var(--base); }
+[data-option=neumorphic] .window-mini { --base:#e8edf3; --panel:var(--base); --stripe:#5579c6; --hero:var(--base); --shade:#c0cad8; --shine:#fff; }
+[data-option=neumorphic] :is(.mini-body i,.mini-hero) { box-shadow:3px 3px 5px var(--shade),-3px -3px 5px var(--shine); }
+[data-option=neumorphic] .mini-hero { margin-right:34%; }
+[data-option=neumorphic] .mini-hero svg { right:-42%; border-radius:50%; box-shadow:0 0 0 5px var(--base),4px 4px 6px 5px var(--shade),-4px -4px 6px 5px var(--shine); }
+[data-option=gradient] .window-mini { --base:#edf3fb; --stripe:#368ace; --hero:linear-gradient(114deg,#27b7ac,#648df5); }
+[data-option=gradient] .mini-main { grid-template-rows:32px 12px 1fr; }
+[data-option=gradient] .mini-hero { --stripe:white; }
+.mini-stats { grid-template-columns:repeat(3,1fr); }
+.mini-stats i { padding:0; }
+[data-option=gradient] .mini-body i { padding:5px; }
+[data-tone=dark] .window-mini { --base:#132125; --panel:#1c2c30; --stripe:#71d4b0; --hero:#24423c; }
+[data-option=neumorphic][data-tone=dark] .window-mini { --base:#252b36; --panel:#2b3240; --stripe:#91b4ff; --hero:var(--panel); --shade:#191e27; --shine:#394354; }
+[data-option=gradient][data-tone=dark] .window-mini { --base:#121926; --panel:#1c2638; --stripe:#73c9ea; --hero:linear-gradient(114deg,#135d69,#344d92); }
+.glass-description { margin-bottom:12px; color:var(--muted); font-size:12px; }
+.settings-card .mascot-option { display:flex; align-items:center; gap:10px; }
+@media(max-width:850px) {
+  .appearance-options { gap:10px; }
+  .mini-main { padding-inline:7%; }
+  .option-label { font-size:12px; }
+}

@@ -1,0 +1,132 @@
+<div align="center">
+
+<img src="docs/gallery/we1link.webp" width="100%" alt="微连 We1Link · 在宜宾，宜起连" />
+
+**成都理工大学宜宾校区 · Windows 校园网助手**
+
+[![最新版本](https://img.shields.io/github/v/release/PowerT-0704/We1Link?style=flat-square&label=Release&color=0c947e)](https://github.com/PowerT-0704/We1Link/releases/latest)
+[![累计下载](https://img.shields.io/github/downloads/PowerT-0704/We1Link/total?style=flat-square&label=Downloads&color=168d9a)](https://github.com/PowerT-0704/We1Link/releases)
+[![GitHub Stars](https://img.shields.io/github/stars/PowerT-0704/We1Link?style=flat-square&label=Stars&color=e3a03e)](https://github.com/PowerT-0704/We1Link/stargazers)
+[![Windows x64](https://img.shields.io/badge/Windows-x64-3976c1?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/tag/v1.1.0)
+[![v1.1.0 构建校验](https://img.shields.io/badge/v1.1.0-SHA--256-347f91?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/download/v1.1.0/We1Link-Setup-1.1.0.exe.sha256)
+[![MIT 许可](https://img.shields.io/badge/License-MIT-657a99?style=flat-square)](LICENSE)
+
+[**📥 下载 Windows x64**](https://github.com/PowerT-0704/We1Link/releases/download/v1.1.0/We1Link-Setup-1.1.0.exe)　·　[**版本更新**](CHANGELOG.md)　·　[**使用指南**](docs/usage.md)　·　[**问题反馈**](https://github.com/PowerT-0704/We1Link/issues)　·　[**作者主页**](https://github.com/PowerT-0704)
+
+</div>
+
+宿舍插上网线，去教室换回 Wi-Fi。微连识别你记住的校园网络，帮你完成认证。已经用浏览器登录了？打开微连就能查看连接状态和在线设备。
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/gradient-dark.webp" />
+    <img src="docs/gallery/gradient-light.webp" width="100%" alt="现代渐变主题的连接概览，宜宾江景下方显示网络类型、在线设备和连接偏好" />
+  </picture>
+  <br />
+  <sub>v1.1.0 · 校园里的新色彩　｜　现代渐变 · 宜宾江景　｜　页面截图使用隔离的示例数据</sub>
+</p>
+
+## 🚀 第一次连接
+
+1. **下载安装。** 选择 [We1Link-Setup-1.1.0.exe](https://github.com/PowerT-0704/We1Link/releases/download/v1.1.0/We1Link-Setup-1.1.0.exe)。安装包未签名，请先[核对 SHA-256](docs/usage.md#verify)。
+2. **接入校园网。** 插入宿舍网线，或在 Windows 中连接校园 Wi-Fi。首次启动请阅读隐私说明，勾选参与在线守护统计后进入下一步。之后可在设置中退出统计。
+3. **填写账号。** 选择外观，输入学号、密码及运营商。已带 `@cm`、`@cu` 或 `@ct` 的账号可以直接粘贴。保存后点击「连接校园网」，首次使用宿舍网络时请核对并确认网络。
+
+> 想在开机后自动联网？先在前台成功连接一次，再打开「开机自启动」和「启动后自动连接」。[查看设置步骤与常见问题 →](docs/usage.md#auto)
+
+## ✨ 从早课到晚自习
+
+| 使用场景 | 微连能做什么 |
+| :--- | :--- |
+| 🔌 宿舍与教室之间 | 识别免费校园网、宿舍有线和宿舍 Wi-Fi，按网络选择账号后缀。默认由 Windows 连接无线网络，也可开启已保存校园 Wi-Fi 的自动接续。 |
+| 🛡️ 网络临时中断 | 监听网卡和路由变化，确认离线后再重连。检测间隔可设为 3–3600 秒，默认 10 秒。主动注销或暂停后保持离线。 |
+| 👤 切换账号 | 保存多个账号、指定启动账号、隐藏学号。可用 Windows 系统加密保存密码，也可仅在本次运行使用。 |
+| 🖥️ 查看设备 | 在连接概览查看当前网络、本机地址和在线设备数量，按需刷新或前往校方自助服务。 |
+| 💬 查看校园消息 | 集中阅读学校公告和开发者通知，向开发者留言并查看回复。 |
+| 🌙 休息与节能 | 托盘常驻，效率模式可释放界面占用的内存。夜间节能时段可单独设置。 |
+
+## 🎨 四套外观，选你喜欢的那一套
+
+在「应用设置 → 界面外观」随时切换。经典、新拟态和现代渐变分别记住浅色、深色或跟随系统的偏好。点击缩略图可看大图。
+
+| [![液态玻璃主题](docs/gallery/liquid-light.webp)](docs/gallery/liquid-light.webp) | [![经典主题](docs/gallery/classic-light.webp)](docs/gallery/classic-light.webp) |
+| :---: | :---: |
+| **液态玻璃 · 默认**<br>侧栏与顶栏透出桌面底色 | **经典 · 浅色**<br>白底、细线与薄荷绿 |
+| [![新拟态深色主题](docs/gallery/neumorphic-dark.webp)](docs/gallery/neumorphic-dark.webp) | [![现代渐变深色主题](docs/gallery/gradient-dark.webp)](docs/gallery/gradient-dark.webp) |
+| **新拟态 · 深色**<br>雾蓝色面板与柔和阴影 | **现代渐变 · 深色**<br>江面、双塔桥与夜色 |
+
+<sub>液态玻璃截图使用浅色背景展示透明区域。实际呈现取决于 Windows 版本和桌面背景。</sub>
+
+### 🦖 看小恐龙，知道网络怎么了
+
+<img src="docs/gallery/dinosaur.webp" width="100%" alt="小恐龙的四种状态，从左到右为正在连接、认证成功、恢复连接和夜间节能" />
+
+连接成功时，它会跳起来。断线恢复时，它会探头张望。偏爱安静的界面，可以在应用设置中把角色切换为「简约」「静态」或「关闭」。
+
+## 🔐 账号与隐私
+
+- **校园网认证**　账号和密码用于校方认证。校方门户使用 HTTP，只在确认接入可信校园网后提交。学号和已记住的网络保存在本机。
+- **在线守护统计**　参与后，守护已记住的校园网时约每两分钟向 `w3f7.cn` 发送一次随机安装标识。服务端可见请求 IP。在「应用设置 → 隐私与统计」退出后停止上报，校园网认证仍可使用。查询在线人数和读取公告仍会访问服务。
+- **反馈问题**　可在消息中心留言，或在 [Issues](https://github.com/PowerT-0704/We1Link/issues) 描述问题。请先遮挡姓名、学号、地址和会话信息，勿上传密码、原始抓包或未经检查的诊断文件。
+
+## 🛠️ 在本机运行
+
+使用 Windows x64、Node.js 24、npm 和系统 .NET Framework 4 的 C# 编译器。项目使用 Electron、React、TypeScript 和 Vite。
+
+```powershell
+git clone https://github.com/PowerT-0704/We1Link.git
+cd We1Link
+npm ci
+npm run build -- --preview
+.\node_modules\.bin\electron.cmd scripts/preview-window.cjs --review
+```
+
+隔离预览使用模拟数据，不连接校园网。按 **F7** 切换外观、**F8** 切换账号状态、**F9** 体验小恐龙的不同动作。
+
+<details>
+<summary><strong>展开查看测试与 Windows 打包命令</strong></summary>
+
+```powershell
+npm test
+npm run test:release
+npm run dist:win
+node scripts/check-package.cjs
+$env:WE1LINK_CHECK_ASAR = '1'
+npm run test:desktop
+Remove-Item Env:WE1LINK_CHECK_ASAR
+```
+
+打包结果位于 `release/`。校验脚本使用 electron-builder 的本地 7za 缓存，比对安装包内的客户端模块与许可，并写出 SHA-256 文件。桌面测试使用临时目录和模拟网络。首次安装、开机自启与真实校园网登录仍需在相应环境中验证。
+
+</details>
+
+## ⭐ Star History
+
+<p align="center">
+  <a href="https://www.star-history.com/?repos=PowerT-0704%2FWe1Link&amp;type=date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=PowerT-0704/We1Link&amp;type=Date&amp;theme=dark" />
+      <img src="https://api.star-history.com/svg?repos=PowerT-0704/We1Link&amp;type=Date" width="800" alt="微连 We1Link 的 GitHub Star 历史趋势" />
+    </picture>
+  </a>
+  <br />
+  <a href="https://github.com/PowerT-0704/We1Link/stargazers">查看 Star 列表</a> · <a href="https://github.com/PowerT-0704/We1Link/pulse">查看项目动态</a>
+</p>
+
+## ❤️ 感谢贡献者
+
+感谢每一位在宿舍、教室和图书馆里帮忙验证网络、反馈问题和改进微连的同学。
+
+<a href="https://github.com/PowerT-0704/We1Link/graphs/contributors"><img src="https://contrib.rocks/image?repo=PowerT-0704/We1Link" alt="微连代码贡献者" /></a>
+
+<sub>头像由 <a href="https://contrib.rocks">contrib.rocks</a> 根据 GitHub 贡献记录更新。<a href="https://github.com/PowerT-0704/We1Link/graphs/contributors">查看完整列表</a></sub>
+
+## 📄 许可与致谢
+
+由 [PowerT0704](https://github.com/PowerT-0704) 开发与维护，采用 [MIT License](LICENSE)。感谢原项目作者 NingMeng123 及各协议适配贡献者。保留[历史版权通知](assets/licenses/Campus-Link-LICENSE.txt)和[第三方许可及来源](assets/licenses/README.md)。
+
+微连是独立开发的校园网辅助工具，与学校及网络服务商无官方隶属关系。账号、计费与设备数量限制由校方系统管理。
+
+---
+
+<p align="center"><sub>微连 We1Link　·　在宜宾，宜起连　·　© 2026 PowerT0704</sub></p>

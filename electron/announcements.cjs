@@ -1,0 +1,192 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { randomUUID } = require('node:crypto');
+const { randomId } = require('./online-protocol.cjs');
+
+const REFRESH_INTERVAL = 300_000;
+const MAX_TIMER = 2_147_483_647;
+
+function validHistory(value, now) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter(([id, entry]) =>
+    randomId(id) && Number.isSafeInteger(entry?.revision) && entry.revision > 0 &&
+    Number.isSafeInteger(entry.expiresAt) && entry.expiresAt > now));
+}
+
+class Announcements {
+  constructor({ directory, preference, fetchNotices, onChange, notify, onActivate, now = Date.now, schedule = setTimeout, cancel = clearTimeout }) {
+    this.file = path.join(directory, 'online-announcements.json');
+    this.fetchNotices = fetchNotices;
+    this.preference = preference;
+    this.onChange = onChange;
+    this.notify = notify;
+    this.onActivate = onActivate;
+    this.now = now;
+    this.schedule = schedule;
+    this.cancel = cancel;
+    this.all = [];
+    this.notifications = new Map();
+    this.visible = false;
+    this.focused = false;
+    this.history = { imported: false, acknowledged: {}, notified: {} };
+    try {
+      const saved = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      this.history = { baseline: saved.baseline === true, imported: saved.imported === true, acknowledged: validHistory(saved.acknowledged, now()), notified: validHistory(saved.notified, now()) };
+    } catch { /* A fresh or unreadable file can be initialized from the window's history. */ }
+  }
+
+  saveHistory() {
+    for (const key of ['acknowledged', 'notified']) this.history[key] = validHistory(this.history[key], this.now());
+    const directory = path.dirname(this.file);
+    const temp = this.file + '.' + randomUUID() + '.tmp';
+    try {
+      fs.mkdirSync(directory, { recursive: true });
+      fs.writeFileSync(temp, JSON.stringify(this.history), { flag: 'wx', mode: 0o600 });
+      fs.renameSync(temp, this.file);
+    } catch {
+      try { fs.rmSync(temp, { force: true }); } catch { /* Leave the original file in place. */ }
+      // The current process still remembers confirmations if the disk is unavailable.
+    }
+  }
+
+  importHistory(legacy) {
+    if (!this.history.imported) {
+      this.history.acknowledged = validHistory(legacy, this.now());
+      this.history.imported = true;
+      this.saveHistory();
+      this.publish();
+    }
+    return this.snapshot();
+  }
+
+  setScope({ settings, network }) {
+    const campus = settings.profileId === 'builtin-cdut-yibin-ruijie';
+    const medium = network?.wireConnected ? 'wired' :
+      network?.wireConnected === false && network.mode !== 'wired' && network.label ? 'wireless' : null;
+    if (this.campus === campus && this.medium === medium) return;
+    this.campus = campus;
+    this.medium = medium;
+    this.publish();
+  }
+
+  setWindowState(visible, focused) {
+    if (this.visible === visible && this.focused === focused) return;
+    this.visible = visible;
+    this.focused = focused;
+    this.publish();
+  }
+
+  relevant() {
+    const now = this.now();
+    return this.all.filter(item => item.startsAt <= now && item.endsAt > now &&
+      (item.audience === 'all' || this.campus) && (item.network === 'all' || item.network === this.medium));
+  }
+
+  snapshot() {
+    const active = this.relevant();
+    const confirmed = item => this.history.acknowledged[item.id]?.revision === item.revision;
+    const requested = this.visible && active.find(item => item.id === this.requested?.id && item.revision === this.requested.revision);
+    return {
+      notices: this.preference ? active : active.filter(confirmed),
+      pending: (!this.preference || this.preference() === 'app') && this.history.imported && this.visible ? active.find(item => !confirmed(item)) ?? null : null,
+      requested: requested || null,
+    };
+  }
+
+  acknowledge(id, revision) {
+    const active = this.relevant().find(item => item.id === id && item.revision === revision);
+    if (!active) return;
+    if (this.requested?.id === id && this.requested.revision === revision) this.requested = null;
+    this.history.acknowledged[id] = { revision, expiresAt: active.endsAt };
+    this.saveHistory();
+    this.publish();
+  }
+
+  publish() {
+    if (this.disposed) return;
+    const active = this.relevant();
+    const unread = active.filter(item => this.history.acknowledged[item.id]?.revision !== item.revision);
+    for (const [key, close] of this.notifications) {
+      if (!unread.some(item => item.id + ':' + item.revision === key)) {
+        this.notifications.delete(key);
+        close();
+      }
+    }
+    const mode = this.preference?.();
+    if (!this.suspended && this.history.imported && (mode ? mode === 'system' : !this.focused) && this.notify) {
+      let changed = false;
+      for (const item of unread) {
+        if (this.history.notified[item.id]?.revision === item.revision) continue;
+        this.history.notified[item.id] = { revision: item.revision, expiresAt: item.endsAt };
+        changed = true;
+        const close = this.notify(item, () => {
+          if (this.disposed || !this.relevant().some(active => active.id === item.id && active.revision === item.revision)) return;
+          this.requested = { id: item.id, revision: item.revision };
+          this.onActivate();
+          this.publish();
+        });
+        if (close) this.notifications.set(item.id + ':' + item.revision, close);
+      }
+      if (changed) this.saveHistory();
+    }
+    this.onChange(this.snapshot());
+  }
+
+  scheduleExpiry() {
+    this.cancel(this.expiry);
+    const now = this.now();
+    const next = Math.min(...this.all.map(item => item.endsAt).filter(time => time > now));
+    if (!Number.isFinite(next)) return;
+    this.expiry = this.schedule(() => { this.publish(); this.scheduleExpiry(); }, Math.min(MAX_TIMER, Math.max(1, next - now)));
+    this.expiry?.unref?.();
+  }
+
+  refresh() {
+    if (this.disposed || this.suspended) return;
+    if (this.request) return this.request;
+    this.cancel(this.timer);
+    this.request = Promise.resolve().then(this.fetchNotices).then(items => {
+      if (this.disposed) return;
+      this.all = items;
+      if (this.preference && !this.history.baseline) {
+        this.history.baseline = true;
+        this.history.imported = true;
+        for (const item of this.relevant()) this.history.acknowledged[item.id] = { revision: item.revision, expiresAt: item.endsAt };
+        this.saveHistory();
+      }
+      this.publish();
+      this.scheduleExpiry();
+    }).catch(() => {
+      // Keep the last successful list until its entries expire.
+    }).finally(() => {
+      this.request = null;
+      if (this.disposed || this.suspended) return;
+      this.timer = this.schedule(() => { void this.refresh(); }, REFRESH_INTERVAL);
+      this.timer?.unref?.();
+    });
+    return this.request;
+  }
+
+  suspend() {
+    this.suspended = true;
+    this.cancel(this.timer);
+  }
+
+  resume() {
+    this.suspended = false;
+    this.publish();
+    return this.refresh();
+  }
+
+  dispose() {
+    this.disposed = true;
+    this.cancel(this.timer);
+    this.cancel(this.expiry);
+    for (const close of this.notifications.values()) close();
+    this.notifications.clear();
+  }
+}
+
+module.exports = { Announcements };

@@ -1,0 +1,113 @@
+/* Shared semantic colours for the two opaque surfaces. Keep legacy selectors isolated. */
+:root:is([data-appearance=neumorphic],[data-appearance=gradient]) {
+  --green:var(--accent); --green-dark:var(--accent); --muted:var(--sub);
+  --border:color-mix(in srgb, var(--ink) 14%,var(--surface));
+  --tint:color-mix(in srgb, var(--accent) 8%,var(--surface));
+  --d-ink:var(--ink); --d-sub:var(--sub); --d-bg:var(--base); --d-accent:var(--tint);
+  --warn:#945200; --bad:#b33143;
+  &[data-theme=dark] { --warn:#ffc18a; --bad:#ffa4ad; }
+  background:var(--base); color:var(--ink);
+  :is(body,.app-shell,.main-shell,main) { background:var(--base); color:var(--ink); }
+  :is(.titlebar,.sidebar,.card,.modal,.campus-card,.response-dialog,.toast,.about-card,.community-mailbox article) {
+    background:var(--surface); color:var(--ink); border-color:var(--border);
+  }
+  :is(.card,.campus-card,.modal,.response-dialog,.toast) { border-radius:17px; box-shadow:var(--panel-shadow); }
+  :is(.brand strong,h1,h2,h3,dt,dd,.compact-heading h2,.settings-row strong,.section-title h2,.field-label,.quick-setting strong,
+      .saved-account-name,.modal h2,.account-card h2,.breadcrumb strong,.log-message,.journal-entry li,.community-text,.account-switch-identity,.settings-field-label,.account-switch-form label,.overview-entry strong) { color:var(--ink); }
+  :is(p,small,time,.sidebar-version,.workspace-label,.nav-item,.help-link,.brand-en,.eyebrow,.page-heading p,.page-footer,
+      .scheme-author-email,.breadcrumb,.system-status,.window-controls button,.banner-meta,.quick-setting p,.log-row time,.form-footnote,
+      .session-footnote,.session-details dt,.connection-banner p,.settings-card p,.settings-row p,.card p,.announcement-list small,
+      .checkbox-label,.journal-date,.carrier-field span,.campus-fixed span,.icon-button,.community-field-heading,.account-switch-identity span,.saved-account-label,.saved-account-profile,.community-receipt,.step-label) { color:var(--sub); }
+  .window-close:hover { color:white; background:#c32a43; }
+  :is(.nav-item.active,.nav-item:hover,.tiny-orbit,.badge,.nav-count,.campus-fixed,.overview-entry-icon,.icon-tile,.count-label,
+      .status-badge,.log-level,.session-notice,.guard-status,.credential-note,.community-reply,
+      .community-tabs button[aria-pressed=true],.account-switch-list li,.preference-tip,.sidebar-note,.signal-core,.signal-bubble) {
+    color:var(--accent); background:var(--tint); border-color:var(--border);
+  }
+  :is(.text-button,.text-button.muted,.session-status,.presence-summary,.brand-period,.heading-dot,.scheme-author-link,.nav-item.active,
+      .sidebar-note strong,.sidebar-note svg,.overview-entry svg,.help-link:hover,.activity-card .text-button,.scheme-author-name,.overview-scheme-heading svg,
+      .saved-account-status,.log-level.success,.active,.session-notice svg,.connection-banner h2,.quick-card h2 svg,.compact-heading h2 svg,
+      .community-refresh,.summary-link,.response-method,.guard-tip p,.status-badge,.journal-entry summary,.settings-card summary) { color:var(--accent); }
+  :is(.session-notice.unconfirmed,.log-level.warning,.badge.warning,.saved-account-status[data-tone=warning],.modal-feedback) { color:var(--warn); background:color-mix(in srgb,var(--warn) 6%,var(--surface)); }
+  :is(.log-level.error,.error-message,.interval-error,.account-save-error,.danger,.field-error,.modal-error) { color:var(--bad); }
+  :is(.status-dot,.version-dot,.log-dot.success,.system-status.is-online>span,.orbit-dot,.guard-tip.active>span) { background:var(--accent); }
+  .nav-glider::after { background:var(--accent); }
+  .sidebar nav .nav-item.active { background:transparent; }
+  :is(.signal-orbit,.note-line,.session-details>div,.quick-setting,.settings-row,.log-row,.overview-entry,.overview-community,.journal-entry,.scheme-author,.card-heading,.announcement-list details,.sidebar-version,.community-footer,.help-step,.log-footer,.response-footer,.account-switch-actions,.account-switch-list li,.titlebar-separator,.community-tabs,.session-footnote,.saved-account-details,.session-actions) { border-color:var(--border); }
+  :is(.log-footer,.journal-entry,.scheme-author,.response-body,.response-request,.response-summary,.community-tabs,.community-mailbox article,.announcement-list details,.account-switch-actions) { background:var(--base); color:var(--ink); }
+  .scheme-outline rect { stroke:var(--accent); }
+  :is(input:not([type=checkbox],[type=radio]),select,textarea,.button.secondary,.button.disconnect-button,.settings-select,.icon-button:hover,.log-toolbar select) {
+    background:var(--surface); color:var(--ink); border-color:var(--border); border-radius:10px;
+  }
+  input::placeholder,textarea::placeholder { color:var(--sub); opacity:.92; }
+  input,textarea,select { accent-color:var(--accent); }
+  :is(button,input,textarea,select,summary):focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  :is(.button.secondary:hover,.button.disconnect-button:hover,.saved-account-visibility:hover) { background:var(--tint); color:var(--accent); }
+  .saved-account-emblem,.saved-account-visibility,.saved-account-status[data-tone=secure] {
+    background:var(--surface); border-color:var(--border); color:var(--accent);
+  }
+  .saved-account-status { background:var(--tint); }
+  .saved-account-visibility:is(:hover,[aria-pressed=true]) { background:var(--tint); border-color:var(--accent); }
+  .guard-status p>span,.settings-row p>span,.settings-card .community-note,.form-options svg,.account-settings-summary,.account-switch-content>p,.account-switch-identity span,.account-switch-form p,.about-card span { color:var(--sub); }
+  .network-mode-picker input:focus-visible+span { outline-color:var(--accent); }
+  .guard-status.paused p,.guard-status.paused svg { color:var(--warn); }
+  .saved-account-face { background:var(--tint); color:var(--ink); border-color:var(--border); box-shadow:var(--panel-shadow); }
+  .saved-account-card { --saved-highlight:color-mix(in srgb,var(--accent) 15%,transparent); }
+  .toggle:not(.on) { background:color-mix(in srgb,var(--sub) 29%,var(--surface)); }
+  .toggle.on,.button.primary,.button.primary:hover { background:var(--action); color:#fff; border-color:transparent; }
+  .button.primary:hover { filter:brightness(1.06); }
+  .button.primary:disabled { filter:none; }
+  .toggle span { background:white; box-shadow:0 1px 3px #172a471a; }
+  .connection-banner { isolation:isolate; border-radius:19px; }
+  .banner-meta { flex-wrap:wrap; }
+  .banner-content { overflow-wrap:anywhere; }
+  .card,.settings-row>div,.quick-setting>div,.session-details dd,.session-details dt,.account-card,.overview-side { min-width:0; }
+  .session-details dd,.community-text,.response-metadata dd { overflow-wrap:anywhere; }
+  .overview-side .quick-card { flex:0 0 auto; }
+  .overview-scheme { --scheme-radius:17px; }
+  .sidebar-note .tiny-orbit { width:fit-content; background:transparent; box-shadow:none; }
+  .sidebar-version span,.help-link svg,.page-footer span,.overview-scheme>p { color:var(--sub); }
+  .session-status>span,.log-row .log-dot,.quick-card .guard-tip>span { background:var(--accent); }
+  .log-row .log-dot.error { background:var(--bad); }
+  .log-row .log-dot.warning,.quick-card .guard-tip.paused>span { background:var(--warn); }
+  .guard-tip.paused p,.response-truncated { color:var(--warn); }
+  .toast.error,.response-http-status.failed { color:var(--bad); }
+  .modal-backdrop,.response-dialog::backdrop { background:#12223859; }
+  .overview-scheme .scheme-author { background:transparent; }
+  .session-details .portal-device-status>span { color:var(--ink); }
+  .appearance-options button { color:var(--ink); }
+  @media (min-width:1000px) {
+    .overview-grid { grid-template-columns:minmax(0,1.58fr) minmax(295px,1fr); gap:24px; }
+    .overview-side { gap:22px; }
+  }
+  @media (max-width:850px) {
+    .overview-side { display:grid; grid-template-columns:1fr; }
+    .connection-banner { padding:20px; }
+    .overview-side .campus-card { width:100%; }
+  }
+}
+
+/* Fixed daylight colours in legacy controls need the active text and surface pair. */
+:root:is([data-theme=dark],[data-appearance=neumorphic],[data-appearance=gradient]) {
+  :is(.announcement-heading-copy,.announcement-heading-copy strong,.announcement-heading-copy>span,
+      .overview-entry,.feedback-heading-label,.account-switch-identity strong,.help-step strong,
+      .scheme-author-name strong,.journal-entry-head strong,.loading-screen h2) { color:var(--d-ink); }
+  :is(.password-input button,.checkbox-label input,.toast button,.response-empty,.response-request h4,
+      .response-summary>div,.response-http-status,.response-footer>[role=status],.response-privacy,
+      .community-tabs button,.community-field-heading>span:last-child,.community-note,.account-settings-summary,
+      .campus-card>p>span,.journal-entry ul,.loading-screen,.settings-row p>span,.account-switch-content>p) { color:var(--d-sub); }
+  :is(.loading-screen svg,.password-input button:hover,.checkbox-label svg,.scheme-author-link:hover) { color:var(--green-dark); }
+  :is(.banner-meta i,.titlebar-separator) { background:var(--border); }
+  .system-status>span { background:var(--muted); }
+  .system-status.is-online>span { background:var(--green); }
+  .orbit-dot { border-color:var(--surface); }
+  .note-line::after,.full-log-card>.compact-heading,.response-request,.response-summary,.response-body { border-color:var(--border); }
+  .response-request,.response-footer { background:var(--surface); }
+  .help-step>b,.response-method,.community-delivered { background:var(--d-accent); color:var(--green-dark); }
+  .community-tabs button[aria-pressed=true] { box-shadow:none; color:var(--green-dark); }
+  .overview-entry:hover,.window-controls button:not(.window-close):hover { background:var(--d-accent); color:var(--green-dark); }
+  :is(input:not([type=checkbox],[type=radio]),textarea,select):focus {
+    border-color:var(--green-dark); box-shadow:0 0 0 3px color-mix(in srgb,var(--green-dark) 12%,transparent);
+  }
+  :is(button,input,textarea,summary,select):focus-visible { outline-color:var(--green-dark); }
+}

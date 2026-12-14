@@ -1,0 +1,72 @@
+'use strict';
+
+const { contextBridge, ipcRenderer } = require('electron');
+const invoke = method => (...args) => ipcRenderer.invoke(`campus:${method}`, ...args);
+contextBridge.exposeInMainWorld('campus', Object.freeze({
+  getSchoolNotices: invoke('getSchoolNotices'),
+  readSchoolNotice: invoke('readSchoolNotice'),
+  schoolImage: invoke('schoolImage'),
+  onSchoolNotices(callback) {
+    const listener = (_event, items, changes) => callback(items, changes);
+    ipcRenderer.on('campus:school', listener);
+    return () => ipcRenderer.removeListener('campus:school', listener);
+  },
+  savePreferences: invoke('savePreferences'),
+  setGuardPaused: invoke('setGuardPaused'),
+  getSnapshot: invoke('getSnapshot'),
+  getPortalOverview: invoke('getPortalOverview'),
+  openOnlineDevices: invoke('openOnlineDevices'),
+  getOnlineSettings: invoke('getOnlineSettings'),
+  setOnlineParticipation: invoke('setOnlineParticipation'),
+  getOnlinePresence: invoke('getOnlinePresence'),
+  sendOnlineFeedback: invoke('sendOnlineFeedback'),
+  getFeedbackStatus: invoke('getFeedbackStatus'),
+  getMyFeedback: invoke('getMyFeedback'),
+  getAnnouncementState: invoke('getAnnouncementState'),
+  refreshAnnouncements: invoke('refreshAnnouncements'),
+  acknowledgeAnnouncement: invoke('acknowledgeAnnouncement'),
+  copyText: invoke('copyText'),
+  saveSettings: invoke('saveSettings'),
+  setAppearance: invoke('setAppearance'),
+  setAccountVisibility: invoke('setAccountVisibility'),
+  saveCredentials: invoke('saveCredentials'),
+  previewAppearance: invoke('previewAppearance'),
+  completeOnboarding: invoke('completeOnboarding'),
+  retryCredentials: invoke('retryCredentials'),
+  connect: invoke('connect'),
+  connectAccount: invoke('connectAccount'),
+  setStartupAccount: invoke('setStartupAccount'),
+  retryAccountSave: invoke('retryAccountSave'),
+  disconnect: invoke('disconnect'),
+  checkStatus: invoke('checkStatus'),
+  setNetworkMode: invoke('setNetworkMode'),
+  setWifiBehavior: invoke('setWifiBehavior'),
+  rememberNetwork: invoke('rememberNetwork'),
+  forgetNetwork: invoke('forgetNetwork'),
+  exportDiagnostics: invoke('exportDiagnostics'),
+  openMaintainer: invoke('openMaintainer'),
+  openLicenses: invoke('openLicenses'),
+  openPortal: invoke('openPortal'),
+  clearCredentials: invoke('clearCredentials'),
+  enterEfficiencyMode: invoke('enterEfficiencyMode'),
+  windowAction: invoke('windowAction'),
+  setWindowReleaseBlocked: blocked => ipcRenderer.send('campus:setWindowReleaseBlocked', blocked),
+  onSnapshot(callback) {
+    if (typeof callback !== 'function') throw new TypeError('callback 必须为函数');
+    const listener = (_event, snapshot) => callback(snapshot);
+    ipcRenderer.on('campus:snapshot', listener);
+    return () => ipcRenderer.removeListener('campus:snapshot', listener);
+  },
+  onOnlineForeground(callback) {
+    if (typeof callback !== 'function') throw new TypeError('callback 必须为函数');
+    const listener = (_event, foreground) => callback(foreground);
+    ipcRenderer.on('campus:online-foreground', listener);
+    return () => ipcRenderer.removeListener('campus:online-foreground', listener);
+  },
+  onAnnouncements(callback) {
+    if (typeof callback !== 'function') throw new TypeError('callback 必须为函数');
+    const listener = (_event, state) => callback(state);
+    ipcRenderer.on('campus:announcements', listener);
+    return () => ipcRenderer.removeListener('campus:announcements', listener);
+  },
+}));

@@ -1,0 +1,90 @@
+/* Preserve native focus, accessibility, type-ahead, form events and top-layer positioning. */
+@supports not (appearance:base-select) {
+  select { appearance:auto; padding-right:12px; }
+}
+:root {
+  --menu-ink:var(--d-ink,#243e34);
+  --menu-strong:var(--accent,#18664d);
+  --menu-hover:color-mix(in srgb,var(--green) 8%,var(--surface));
+  --menu-selected:color-mix(in srgb,var(--green) 14%,var(--surface));
+  --menu-shadow:0 10px 28px #182f4520,0 2px 6px #182f4509;
+  --field-elevation:none;
+}
+:root[data-theme=dark] { --menu-strong:var(--green-dark); --menu-shadow:0 12px 30px #05091252,0 2px 6px #05091225; }
+:root[data-appearance=neumorphic] {
+  --field-elevation:var(--pressed);
+  --menu-shadow:var(--raised),0 12px 28px #192f531a;
+}
+:root[data-appearance=liquid] { --menu-shadow:inset 0 1px #ffffffdc,0 12px 34px #15392e1c,0 2px 6px #15392e12; }
+
+/* Mouse selection must not stack the old input glow with a second focus ring. */
+:root[data-appearance][data-theme] select:is(:focus,:focus-visible,:open) {
+  outline:none; box-shadow:var(--field-elevation); border-color:var(--border);
+}
+:root[data-appearance][data-theme] select:open { border-color:var(--green-dark); }
+:root[data-appearance][data-theme][data-keyboard] select:focus-visible {
+  outline:2px solid var(--green-dark); outline-offset:2px;
+}
+:root[data-appearance][data-theme] select:disabled { cursor:not-allowed; opacity:.58; }
+@supports (appearance:base-select) and selector(::picker(select)) {
+  select,select::picker(select) { appearance:base-select; }
+  select {
+    padding-right:13px; display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0;
+    cursor:pointer; font:inherit; font-size:12px; text-align:left;
+  }
+  select[aria-label="明暗配色"] {
+    &::before,option::before {
+      content:""; width:15px; height:15px; background:currentColor; flex:none;
+      mask:var(--mode-icon) center/contain no-repeat;
+    }
+    &:has([value=light]:checked),option[value=light] {
+      --mode-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5'/%3E%3C/svg%3E");
+    }
+    &:has([value=dark]:checked),option[value=dark] {
+      --mode-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M21 13A9 9 0 1 1 11 3a7.5 7.5 0 0 0 10 10Z'/%3E%3C/svg%3E");
+    }
+    &:has([value=system]:checked),option[value=system] {
+      --mode-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Crect x='2' y='4' width='20' height='13' rx='2'/%3E%3Cpath d='M12 17v4m-4 0h8'/%3E%3C/svg%3E");
+    }
+  }
+  select::picker-icon {
+    content:""; display:block; flex:none; width:7px; height:7px; margin:0 3px 3px auto;
+    border-right:1.6px solid currentColor; border-bottom:1.6px solid currentColor; opacity:.75;
+    transform:rotate(45deg); transition:transform .16s ease;
+  }
+  select:open::picker-icon { transform:translateY(3px) rotate(225deg); }
+  select::picker(select) {
+    box-sizing:border-box; min-inline-size:anchor-size(width); inline-size:anchor-size(width);
+    max-height:min(300px,45dvh); overflow:auto; overscroll-behavior:contain;
+    margin-block:6px; padding:5px; border:1px solid var(--border); border-radius:13px;
+    background:var(--surface); color:var(--menu-ink); box-shadow:var(--menu-shadow);
+    font:inherit; scrollbar-width:thin;
+    opacity:0; transform:translateY(-3px) scale(.99);
+    transition:opacity .12s,transform .12s,display .12s allow-discrete,overlay .12s allow-discrete;
+  }
+  select:open::picker(select) {
+    opacity:1; transform:none; transition-duration:.16s;
+    @starting-style { opacity:0; transform:translateY(-4px) scale(.99); }
+  }
+  select option {
+    display:flex; align-items:center; gap:7px; padding:8px 11px; min-height:36px; border-radius:8px;
+    color:var(--menu-ink); background:transparent; font-size:12px; line-height:1.45; white-space:normal;
+    cursor:pointer; transition:background-color .1s, color .1s;
+  }
+  select option::checkmark { order:1; margin-left:auto; color:currentColor; font-weight:700; }
+  select option:not(:checked):is(:hover,:focus) { background:var(--menu-hover); }
+  select option:checked { background:var(--menu-selected); color:var(--menu-strong); font-weight:600; }
+  select option:disabled { opacity:.5; cursor:default; }
+  select option:focus-visible { outline:none; }
+  :root[data-keyboard] select option:focus-visible { outline:1px solid var(--green-dark); outline-offset:-1px; }
+  :root[data-appearance=neumorphic] select option:checked { box-shadow:var(--pressed); background:var(--base); }
+  :root[data-appearance=gradient] select option:checked { background:var(--action); color:white; }
+  :root[data-appearance=liquid] select::picker(select) { background:linear-gradient(160deg,#f5fbf8,#fff 54%); }
+  :root[data-reduce=true] select::picker-icon,:root[data-reduce=true] select::picker(select) { transition:none; }
+  @media (prefers-reduced-motion:reduce) {
+    select::picker-icon,select::picker(select) { transition:none; }
+  }
+  @media (forced-colors:active) {
+    select,select::picker(select) { appearance:auto; }
+  }
+}
