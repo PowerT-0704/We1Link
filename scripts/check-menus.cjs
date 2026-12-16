@@ -70,7 +70,7 @@ async function run() {
         await picker('#campus-wifi-mode');
         await picker('select[aria-label="当晚策略"]');
         await nav('消息中心');
-        await picker('select[aria-label="公告提醒"]');
+        await page.getByRole('switch',{name:'Windows 公告通知'}).waitFor();
         await nav('活动日志');
         await picker('select[aria-label="筛选日志"]');
         await nav('连接概览');

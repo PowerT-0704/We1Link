@@ -36,21 +36,19 @@ export function sessionAccount(snapshot: Snapshot, overview?: PortalOverview) {
 
 export function useSchool() {
   const [school, setSchool] = useState<CampusNotice[]>([]);
-  const [schoolAlert, setAlert] = useState('');
   useEffect(() => {
     let current = true;
     let updated = false;
-    const unsubscribe = api.onSchoolNotices((items, changes) => {
+    const unsubscribe = api.onSchoolNotices(items => {
       updated = true;
       setSchool(items);
-      if (changes.length) setAlert(changes.map(n => n.title).join('、').slice(0, 80));
     });
     void api.getSchoolNotices().then(items => {
       if (current && !updated) setSchool(items);
     }).catch(() => {});
     return () => { current = false; unsubscribe(); };
   }, []);
-  return { school, schoolAlert, dismiss: () => setAlert('') };
+  return school;
 }
 
 export function colorKey(appearance: Appearance) {

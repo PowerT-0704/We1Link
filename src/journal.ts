@@ -22,6 +22,14 @@ export const firstRelease: JournalEntry = {
 
 export const journalEntries: JournalEntry[] = [
   {
+    version: '1.1.1', title: '两种公告，一处查看', date: '2026-12-16 · Windows x64',
+    items: [
+      '分开预览版与安装版的 Windows 应用标识，避免任务栏误用 Electron 图标',
+      '区分校方与开发者公告，点击系统通知可打开相应的更新全文',
+      '逐篇确认新消息，未读公告稍后继续查看，关闭 Windows 通知仍可在微连内收到提醒',
+    ],
+  },
+  {
     version: '1.1.0', title: '校园里的新色彩', date: '2026-12-14 · Windows x64 首发',
     items: [
       '本机没有账号时，引导你了解隐私与在线统计，选择主题并加密保存校园网密码',

@@ -58,18 +58,24 @@ class SchoolNotices {
     this.file = path.join(directory, 'school-notices.json');
     this.urls = new Map();
     this.items = [];
+    this.readHistory = new Set();
     try {
-      const saved = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      const cache = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      const saved = Array.isArray(cache) ? cache : cache.items;
+      if (Array.isArray(cache.readHistory)) this.readHistory = new Set(cache.readHistory.filter(key => /^[a-f0-9]{64}$/.test(key)).slice(-256));
       if (Array.isArray(saved)) this.items = saved.filter(item => item?.source === 'school' &&
         typeof item.text === 'string' && typeof item.title === 'string' && /^[a-f0-9]{64}$/.test(item.fingerprint))
         .slice(0, 32).map(item => ({ ...item, images: 0 }));
+      for (const item of this.items) if (item.read) this.readHistory.add(item.fingerprint);
     } catch { /* First launch or damaged optional cache. */ }
   }
 
   save() {
+    for (const item of this.items) if (item.read) this.readHistory.add(item.fingerprint);
+    while (this.readHistory.size > 256) this.readHistory.delete(this.readHistory.values().next().value);
     try {
       fs.mkdirSync(path.dirname(this.file), { recursive: true });
-      fs.writeFileSync(this.file + '.tmp', JSON.stringify(this.items), { mode: 0o600 });
+      fs.writeFileSync(this.file + '.tmp', JSON.stringify({ items: this.items, readHistory: [...this.readHistory] }), { mode: 0o600 });
       fs.renameSync(this.file + '.tmp', this.file);
     } catch { /* A read-only cache must not stop network monitoring. */ }
   }
@@ -86,8 +92,8 @@ class SchoolNotices {
       const old = previous.get(fingerprint);
       if (old) return { ...old, images: urls.length };
       const item = { source: 'school', title, text, fingerprint, images: urls.length,
-        id: fingerprint, updatedAt: Date.now(), read: first };
-      if (!first) changes.push(item);
+        id: fingerprint, updatedAt: Date.now(), read: first || this.readHistory.has(fingerprint) };
+      if (!item.read) changes.push(item);
       return item;
     });
     this.save();

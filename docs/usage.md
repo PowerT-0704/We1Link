@@ -1,14 +1,14 @@
 # 微连使用指南
 
-[返回首页](../README.md) · [下载 v1.1.0](https://github.com/PowerT-0704/We1Link/releases/tag/v1.1.0) · [提交问题](https://github.com/PowerT-0704/We1Link/issues)
+[返回首页](../README.md) · [下载 v1.1.1](https://github.com/PowerT-0704/We1Link/releases/tag/v1.1.1) · [提交问题](https://github.com/PowerT-0704/We1Link/issues)
 
 <a id="verify"></a>
 ## 下载安装与校验
 
-在 Windows x64 上，将[安装程序](https://github.com/PowerT-0704/We1Link/releases/download/v1.1.0/We1Link-Setup-1.1.0.exe)和[校验文件](https://github.com/PowerT-0704/We1Link/releases/download/v1.1.0/We1Link-Setup-1.1.0.exe.sha256)保存到同一目录。在该目录打开 PowerShell，执行下列命令。
+在 Windows x64 上，将[安装程序](https://github.com/PowerT-0704/We1Link/releases/download/v1.1.1/We1Link-Setup-1.1.1.exe)和[校验文件](https://github.com/PowerT-0704/We1Link/releases/download/v1.1.1/We1Link-Setup-1.1.1.exe.sha256)保存到同一目录。在该目录打开 PowerShell，执行下列命令。
 
 ```powershell
-$file = 'We1Link-Setup-1.1.0.exe'
+$file = 'We1Link-Setup-1.1.1.exe'
 $expected = ((Get-Content -LiteralPath "$file.sha256" -Raw) -split '\s+')[0]
 $actual = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
 $actual -eq $expected
@@ -39,7 +39,30 @@ $actual -eq $expected
 
 在微连内注销或暂停守护会停止自动重连。如果在浏览器中下线而微连仍在守护，客户端可能重新连接。想保持离线，请先暂停守护。
 
+<a id="notices"></a>
+## 阅读公告与设置提醒
+
+「消息中心」汇总两类公告。首次读取会静默收录历史内容。之后有新增或修订时，同一批公告按来源分别提醒。校方公告只在微连处于前台且已通过校园网认证时检查。
+
+| 宜宾校区 · 校方公告 | 微连 · 开发者公告 |
+| :---: | :---: |
+| ![校方公告正文与阅读进度](gallery/notice-school.png) | ![开发者公告正文与逐篇确认按钮](gallery/notice-developer.png) |
+
+<sub>截图使用模拟数据。网络维护安排请以学校官方认证门户为准。</sub>
+
+- **立即查看**　点击 Windows 通知可打开对应公告。使用微连时，正文会自动弹出。窗口最小化或在后台时，微连会等你回来再显示。
+- **逐篇阅读**　点击「下一条」或「知道了」只确认当前一篇。在消息中心主动展开一篇公告也会将它标为已读。
+- **稍后阅读**　按 Esc 或点击右上角关闭。下次回到微连时继续提醒，已发送的系统通知不会重复推送。
+- **关闭系统通知**　在「消息中心」关闭「Windows 公告通知」。应用内弹窗和未读计数仍然保留。
+
 ## 常见问题
+
+<details>
+<summary><strong>升级后任务栏仍显示 Electron 图标怎么办？</strong></summary>
+
+先从托盘退出旧版，打开开始菜单中的「微连 We1Link」。若旧固定项仍显示 Electron 图标，取消固定该项，再将开始菜单中的微连固定到任务栏。
+
+</details>
 
 <details>
 <summary><strong>插着网线，为什么开机仍没有登录？</strong></summary>

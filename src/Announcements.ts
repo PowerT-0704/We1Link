@@ -1,9 +1,22 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
-import type { AnnouncementState, CampusAnnouncement } from './types';
+import type { AnnouncementState, CampusAnnouncement, NoticeReminderState } from './types';
 
-const emptyState: AnnouncementState = { notices: [], pending: null, requested: null };
+const emptyState: AnnouncementState = { notices: [], unreadIds: [], pending: null, requested: null };
 
+export function useNoticeReminders() {
+  const [state, setState] = useState<NoticeReminderState>({ unreadCount: 0, pending: null });
+  useEffect(() => {
+    let initial = true;
+    const unsubscribe = api.onNoticeReminders(value => {
+      initial = false;
+      setState(value);
+    });
+    void api.getNoticeReminders().then(value => { if (initial) setState(value); }).catch(() => {});
+    return () => { initial = false; unsubscribe(); };
+  }, []);
+  return state;
+}
 
 export function useAnnouncements(enabled: boolean, overview: boolean) {
   const [state, setState] = useState<AnnouncementState>(emptyState);

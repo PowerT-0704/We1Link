@@ -13,6 +13,7 @@ import './gradient.css';
 import './dinosaur.css';
 import './welcome.css';
 import './select.css';
+import './notice-reader.css';
 
 window.addEventListener('pointerdown', () => delete document.documentElement.dataset.keyboard, true);
 window.addEventListener('keydown', event => {

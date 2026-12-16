@@ -60,16 +60,23 @@ export interface CampusAnnouncement {
   endsAt: number;
   revision: number;
 }
+export type NoticeSource = 'school' | 'developer';
+export interface NoticeActivation { source: NoticeSource; token: string; keys: string[]; total: number }
+export interface NoticeReminderState { unreadCount: number; pending: NoticeActivation | null }
 export interface AnnouncementState {
+  unreadIds: string[];
   notices: CampusAnnouncement[];
   pending: CampusAnnouncement | null;
   requested: CampusAnnouncement | null;
 }
 export interface CampusAPI {
+  getNoticeReminders(): Promise<NoticeReminderState>;
+  onNoticeReminders(callback: (state: NoticeReminderState) => void): () => void;
+  deferNotices(token: string): Promise<void>;
   getSchoolNotices(): Promise<CampusNotice[]>;
   readSchoolNotice(id: string): Promise<void>;
   schoolImage(id: string, index: number): Promise<string>;
-  onSchoolNotices(callback: (items: CampusNotice[], changes: CampusNotice[]) => void): () => void;
+  onSchoolNotices(callback: (items: CampusNotice[]) => void): () => void;
   savePreferences(value: Preferences): Promise<Snapshot>;
   setGuardPaused(paused: boolean): Promise<Snapshot>;
   copyText(text: string): Promise<void>;

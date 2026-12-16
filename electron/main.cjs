@@ -16,8 +16,11 @@ const { WindowsNetworkObserver } = require('./windows-network.cjs');
 const { YibinService, YibinNetwork } = require('./yibin.cjs');
 const { createCampusWifiJoin } = require('./campus-wifi.cjs');
 const { openOnlineDevices } = require('./device-view.cjs');
+const { setIdentity, checkShortcuts } = require('./windows-identity.cjs');
+const { NoticeReminders } = require('./notice-reminders.cjs');
+const { windowsNotifications } = require('./notice-windows.cjs');
 app.setName('微连 We1Link');
-app.setAppUserModelId('cn.w3f7.we1link');
+setIdentity(app);
 const isolatedData = !app.isPackaged && process.env.WE1LINK_DATA_DIR;
 app.setPath('userData', isolatedData ? path.resolve(isolatedData) : path.join(app.getPath('appData'), 'We1Link'));
 const isPrimary = app.requestSingleInstanceLock();
@@ -38,6 +41,7 @@ let scheduleWifi = null;
 let online = null;
 let announcements = null;
 let school = null;
+let reminders;
 let quitting = false;
 let startServices;
 let previewAppearance;
@@ -91,16 +95,19 @@ function registerIpc() {
     return handler(...args);
   });
   handle('savePreferences', value => {
+    const previous = service.preferences.value.notices;
     const result = service.savePreferences(value);
-    announcements?.publish();
+    if (previous !== service.preferences.value.notices) reminders.preferencesChanged();
     return result;
   });
+  handle('getNoticeReminders', () => reminders.snapshot());
+  handle('deferNotices', token => reminders.defer(token));
   handle('getSchoolNotices', () => school.items);
   handle('readSchoolNotice', id => school.read(id));
   handle('schoolImage', (id, index) => school.image(service, id, index));
   handle('setGuardPaused', paused => service.setGuardPaused(paused));
   handle('getSnapshot', () => service.snapshot());
-  handle('getPortalOverview', (id, refresh) => win.isVisible() && !win.isMinimized() ? service.getPortalOverview(id, refresh) : null);
+  handle('getPortalOverview', (id, refresh) => isMainWindowForeground() ? service.getPortalOverview(id, refresh) : null);
   handle('openOnlineDevices', id => {
     if (!win.isVisible() || win.isMinimized()) throw new Error('请在连接概览查看在线设备。');
     return openOnlineDevices(service, id, url => shell.openExternal(url));
@@ -340,7 +347,10 @@ function createWindow(visibleAtStart) {
   let presenceForeground = false;
   const reportForeground = () => {
     const foreground = isMainWindowForeground(window);
-    if (!service.appInfo.needsOnboarding) announcements?.setWindowState(isMainWindowVisible(window), foreground);
+    if (!service.appInfo.needsOnboarding) {
+      reminders.setForeground(foreground);
+      announcements?.setWindowState(isMainWindowVisible(window), foreground);
+    }
     if (foreground === presenceForeground || window.isDestroyed()) return;
     presenceForeground = foreground;
     window.webContents.send('campus:online-foreground', foreground);
@@ -361,7 +371,7 @@ function createWindow(visibleAtStart) {
       window.hide();
     }
   });
-  window.on('closed', () => { win = null; announcements?.setWindowState(false, false); });
+  window.on('closed', () => { win = null; reminders.setForeground(false); announcements?.setWindowState(false, false); });
   if (devUrl) window.loadURL(devUrl.href); else window.loadFile(indexPath);
   applyWindowGlass();
   return window;
@@ -370,7 +380,7 @@ function createWindow(visibleAtStart) {
 if (!isPrimary) app.quit();
 else {
   app.on('second-instance', showWindow);
-  app.on('before-quit', () => { quitting = true; clearInterval(campusWifiTimer); if (tooltipTimer) { clearInterval(tooltipTimer); tooltipTimer = null; } announcements?.dispose(); online?.dispose(); networkWatcher?.stop(); windowsObserver?.stop(); service?.dispose(); });
+  app.on('before-quit', () => { quitting = true; clearInterval(campusWifiTimer); if (tooltipTimer) { clearInterval(tooltipTimer); tooltipTimer = null; } reminders?.dispose(); announcements?.dispose(); online?.dispose(); networkWatcher?.stop(); windowsObserver?.stop(); service?.dispose(); });
   app.on('window-all-closed', () => { if (!tray || quitting) app.quit(); });
   app.on('activate', showWindow);
   app.whenReady().then(() => {
@@ -382,21 +392,7 @@ else {
       console.warn('微连在线服务地址无效。');
     }
     online = new OnlineService({ origin, requireConsent: true, directory: app.getPath('userData'), version: app.getVersion(), safeStorage });
-    if (origin) announcements = new Announcements({
-      directory: app.getPath('userData'),
-      preference: () => service?.preferences.value.notices ?? 'off',
-      fetchNotices: () => online.announcements(),
-      onChange: state => { if (win && !win.isDestroyed()) win.webContents.send('campus:announcements', state); },
-      onActivate: showWindow,
-      notify: process.platform === 'win32' && Notification.isSupported() ? (notice, activate) => {
-        try {
-          const alert = new Notification({ title: '微连开发者公告', body: notice.title, icon: iconImage() });
-          alert.once('click', activate);
-          alert.show();
-          return () => alert.close();
-        } catch { return undefined; }
-      } : undefined,
-    });
+    const shortcutMessages = checkShortcuts(app, shell);
     const settingsFile = path.join(app.getPath('userData'), 'settings.json');
     const freshInstall = !fs.existsSync(settingsFile);
     const offline = isolatedData && process.env.WE1LINK_TEST_OFFLINE === '1';
@@ -432,19 +428,27 @@ else {
     if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate([
       { role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' },
     ]));
-    school = new SchoolNotices(app.getPath('userData'), (items, changes) => {
-      const mode = service.preferences.value.notices;
-      if (win && !win.isDestroyed()) win.webContents.send('campus:school', items, mode === 'app' ? changes : []);
-      if (mode === 'system' && changes.length && Notification.isSupported()) {
-        const alert = new Notification({ title: '微连 · 校方公告', body: changes.map(n => n.title).join('、').slice(0, 120), icon: iconImage() });
-        alert.once('click', () => {
-          showWindow();
-          const open = () => win?.webContents.send('campus:school', items, changes);
-          if (win?.webContents.isLoading()) win.webContents.once('did-finish-load', open);
-          else open();
-        });
-        alert.show();
-      }
+    for (const message of shortcutMessages) service.log(message.startsWith('已备份') ? 'info' : 'warning', message, false);
+    const directory = app.getPath('userData');
+    const send = (channel, ...args) => {
+      if (win && !win.isDestroyed()) win.webContents.send(channel, ...args);
+    };
+    reminders = new NoticeReminders({
+      directory, enabled: () => service.preferences.value.notices === 'system',
+      onChange: state => send('campus:notice-reminders', state),
+      onActivate: showWindow,
+    });
+    if (origin) announcements = new Announcements({
+      directory, preference: () => service.preferences.value.notices,
+      fetchNotices: () => online.announcements(),
+      onChange: (state, unread) => {
+        send('campus:announcements', state);
+        if (unread) reminders.update('developer', unread, item => !announcements.knownUpdate(item));
+      },
+    });
+    school = new SchoolNotices(directory, items => {
+      send('campus:school', items);
+      reminders.update('school', items.filter(item => !item.read));
     });
     service.on('school-announcement', raw => {
       try { school.receive(raw); } catch { service.log('warning', '本次校方公告读取失败，保留上次内容。', false); }
@@ -477,6 +481,9 @@ else {
       updateTray(snapshot);
     });
     startServices = () => {
+      reminders.notify = windowsNotifications({ app, Notification }, token => reminders.activate(token));
+      reminders.update('school', school.items.filter(item => !item.read), true);
+      reminders.setForeground(isMainWindowForeground());
       online.applyParticipation(service.presenceConsent === 'accepted');
       announcements?.setWindowState(isMainWindowVisible(), isMainWindowForeground());
       const initialSnapshot = service.snapshot();

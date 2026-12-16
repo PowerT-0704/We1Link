@@ -1,0 +1,246 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const { randomUUID } = require('node:crypto');
+const { NoticeReminders } = require('../electron/notice-reminders.cjs');
+const { toastOptions } = require('../electron/notice-windows.cjs');
+const { Announcements } = require('../electron/announcements.cjs');
+const { SchoolNotices } = require('../electron/school-notices.cjs');
+
+const news = () => ({ id:randomUUID(), revision:1, title:'服务更新', text:'示例正文', audience:'all',
+  network:'all', startsAt:100, endsAt:Date.now()+600000 });
+const campus = n => ({ fingerprint:String(n).repeat(64), title:'校方示例 ' + n });
+
+function fixture(t) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(),'we1link-news-'));
+  const sent = [], centers = [];
+  let activated = 0, enabled = true;
+  t.after(() => {
+    for (const c of centers) c.dispose();
+    fs.rmSync(directory, { recursive:true, force:true });
+  });
+  function make() {
+    const center = new NoticeReminders({
+      directory, enabled: () => enabled,
+      notify(batch, done, click) {
+        const item = { batch, done, click, closed:false };
+        sent.push(item);
+        return () => { item.closed = true; };
+      },
+      onChange: () => {}, onActivate: () => { activated++; center.setForeground(true); },
+    });
+    centers.push(center);
+    return center;
+  }
+  return { directory, sent, make, activated: () => activated, set(value) {
+    enabled = value;
+    for (const center of centers) center.preferencesChanged();
+  } };
+}
+
+test('new school and developer batches deliver independently before foreground dialogs, click prioritizes origin', t => {
+  const f = fixture(t);
+  const c = f.make();
+  c.setForeground(true);
+  c.update('school', [campus(1),campus(2),campus(3)]);
+  const a = news(), b = news();
+  c.update('developer', [a,b]);
+  assert.equal(c.snapshot().pending,null);
+  assert.equal(c.snapshot().unreadCount,5);
+  assert.deepEqual(f.sent.map(s=>s.batch.titles.length),[3,2]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(c.file)).notified,[]);
+  for (const sent of f.sent) sent.done(true);
+  assert.equal(c.snapshot().pending.source,'school');
+  f.sent[1].click();
+  assert.equal(c.snapshot().pending.source,'developer');
+  c.update('developer', [b]);
+  assert.equal(c.snapshot().pending.total,2);
+  assert.deepEqual(c.snapshot().pending.keys,[b.id+':1']);
+  assert.equal(c.snapshot().unreadCount,4);
+  c.update('developer', []);
+  assert.equal(f.sent[1].closed,true);
+  assert.equal(c.snapshot().pending.source,'school');
+  assert.equal(f.sent.length,2);
+});
+
+test('an unfocused window stays in the background until click, stale or duplicate activations are ignored', t => {
+  const f = fixture(t), c = f.make();
+  c.update('school',[campus(1)]);
+  f.sent[0].done(true);
+  assert.equal(c.snapshot().pending,null);
+  assert.equal(f.activated(),0);
+  c.activate('invalid');
+  f.sent[0].click();
+  c.activate(f.sent[0].batch.token);
+  assert.equal(f.activated(),1);
+  c.update('school',[]);
+  f.sent[0].click();
+  assert.equal(f.activated(),1);
+  assert.equal(c.snapshot().pending,null);
+});
+
+test('snooze survives in-session updates, focus restores unconfirmed items without a second Windows banner', t => {
+  const f = fixture(t), c = f.make();
+  const list = [campus(1),campus(2)];
+  c.setForeground(true);
+  c.update('school',list);
+  f.sent[0].done(true);
+  c.defer(c.snapshot().pending.token);
+  c.update('school',list.slice(1));
+  f.set(false);
+  assert.deepEqual(c.snapshot(),{ unreadCount:1, pending:null });
+  f.set(true);
+  c.setForeground(false);
+  c.setForeground(true);
+  assert.deepEqual(c.snapshot().pending.keys,[list[1].fingerprint]);
+  assert.equal(f.sent.length,1);
+});
+
+test('disabled Windows notifications still display in-app, with no backlog on re-enable or restart', t => {
+  const f = fixture(t), c = f.make();
+  f.set(false);
+  const n = news();
+  c.update('developer',[n]);
+  c.setForeground(true);
+  assert.equal(c.snapshot().pending.source,'developer');
+  f.set(true);
+  c.update('developer',[n]);
+  c.dispose();
+  const next = f.make();
+  next.setForeground(true);
+  next.update('developer',[n]);
+  assert.equal(next.snapshot().unreadCount,1);
+  assert.equal(f.sent.length,0);
+  next.update('developer',[{...n,revision:2}]);
+  assert.equal(f.sent.length,1);
+});
+
+test('a failed, unsupported or throwing Windows notification does not swallow a dialog or mark as delivered', t => {
+  const f = fixture(t), c = f.make();
+  c.setForeground(true);
+  c.update('school',[campus(1)]);
+  f.sent[0].done(false);
+  c.update('school',[campus(1)]);
+  assert.ok(c.snapshot().pending);
+  assert.equal(f.sent.length,1);
+  c.notify = null;
+  c.update('school',[campus(2)]);
+  assert.ok(c.snapshot().pending);
+  c.notify = () => { throw new Error('Unavailable'); };
+  c.update('school',[campus(3)]);
+  assert.ok(c.snapshot().pending);
+  assert.deepEqual(JSON.parse(fs.readFileSync(c.file)).notified,[]);
+});
+
+test('a cold notification click can be resolved against fresh content without trusting a stale body', t => {
+  const f = fixture(t), c = f.make();
+  const n = news();
+  c.update('developer',[n]);
+  f.sent[0].done(true);
+  const token = f.sent[0].batch.token;
+  c.dispose();
+  assert.doesNotMatch(fs.readFileSync(c.file,'utf8'),/服务更新|示例正文/);
+  const restored = f.make();
+  restored.activate(token);
+  assert.equal(restored.snapshot().pending,null);
+  restored.update('developer',[n]);
+  assert.equal(restored.snapshot().pending.token,token);
+  assert.equal(f.sent.length,1);
+  restored.update('developer',[]);
+  assert.equal(restored.snapshot().unreadCount,0);
+});
+
+test('upgrade adopts legacy unread history silently and reacts to new fingerprint / revision only', t => {
+  const f = fixture(t), c = f.make();
+  const d = news();
+  c.setForeground(true);
+  c.update('school',[campus(1)],true);
+  c.update('developer',[d],true);
+  assert.equal(f.sent.length,0);
+  assert.equal(c.snapshot().pending,null);
+  c.update('school',[campus(1),campus(2)]);
+  c.update('developer',[{...d,revision:2}],true);
+  assert.equal(f.sent.length,2);
+  f.sent[0].done(true);
+  assert.deepEqual(c.snapshot().pending.keys,[campus(2).fingerprint]);
+  assert.equal(c.snapshot().unreadCount,3);
+});
+
+test('portal and online services use independent baselines, progress and expiry', async t => {
+  const f = fixture(t), c = f.make();
+  let now = Date.now();
+  const item = news();
+  const portal = new SchoolNotices(f.directory, items=>c.update('school',items.filter(n=>!n.read)));
+  const d = new Announcements({
+    directory:f.directory, now:()=>now, preference:()=>'system', fetchNotices:async()=>[item],
+    onChange:(_,list)=>{ if(list)c.update('developer',list,true); },
+  });
+  t.after(()=>d.dispose());
+  portal.receive('<p>第一篇历史公告</p>');
+  await d.refresh();
+  assert.equal(c.snapshot().unreadCount,0);
+  portal.receive('<p>第一篇历史公告</p><hr><p>第二篇更新公告</p>');
+  item.revision++;
+  item.source='school';
+  await d.refresh();
+  assert.equal(d.snapshot().notices[0].source,undefined);
+  assert.equal(f.sent.length,2);
+  portal.read(portal.items[1].id);
+  assert.equal(c.snapshot().unreadCount,1);
+  now = item.endsAt;
+  d.publish();
+  assert.equal(c.snapshot().unreadCount,0);
+  assert.equal(f.sent[1].closed,true);
+});
+
+test('Windows headers are distinct and untrusted data cannot inject launch arguments or XML', () => {
+  const token = randomUUID();
+  const a = toastOptions({source:'school',token,titles:['测试 & <actions/>','B']},'file:///logo.png');
+  const b = toastOptions({source:'developer',token,titles:['自定义标题']});
+  assert.notEqual(a.groupId,b.groupId);
+  assert.match(a.title,/宜宾校区 · 校方公告/);
+  assert.match(a.toastXml,/&amp; &lt;actions\/&gt;/);
+  assert.doesNotMatch(a.toastXml,/<actions/);
+  assert.ok(a.toastXml.includes('launch="we1link-notice:'+token+'"'));
+  assert.match(a.body,/2 篇公告/);
+  assert.match(b.groupTitle,/微连 · 开发者公告/);
+  assert.match(b.body,/PowerT0704/);
+});
+
+test('a removed and reissued school notice retains its read state after a restart', t => {
+  const f = fixture(t);
+  let school = new SchoolNotices(f.directory,()=>{});
+  school.receive('已有公告标题');
+  school.receive('新公告标题内容');
+  school.read(school.items[0].id);
+  school.receive('已有公告标题');
+  school = new SchoolNotices(f.directory,()=>{});
+  school.receive('新公告标题内容');
+  assert.equal(school.items[0].read,true);
+  school.receive('新公告标题内容已修改');
+  assert.equal(school.items[0].read,false);
+});
+
+test('a demonstrable revision during upgrade is delivered while unknown historical unread entries stay quiet', async t => {
+  const f=fixture(t);
+  const first=news();
+  const extra=news();
+  const c=f.make();
+  const history={ baseline:true, imported:true, acknowledged:{ [first.id]:{ revision:1, expiresAt:first.endsAt } }, notified:{} };
+  fs.writeFileSync(path.join(f.directory,'online-announcements.json'),JSON.stringify(history));
+  const d=new Announcements({
+    directory:f.directory, preference:()=>'system', fetchNotices:async()=>[extra,{...first,revision:2}],
+    onChange:(_,list)=>{ if(list)c.update('developer',list,item=>!d.knownUpdate(item)); },
+  });
+  t.after(()=>d.dispose());
+  c.setForeground(true);
+  await d.refresh();
+  assert.equal(f.sent.length,1);
+  f.sent[0].done(true);
+  assert.deepEqual(c.snapshot().pending.keys,[first.id+':2']);
+  assert.equal(c.snapshot().unreadCount,2);
+});

@@ -1,7 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowRight, Check, CheckCheck, ChevronRight, CircleHelp, Clock3, Copy, EthernetPort, ExternalLink, Eye, EyeOff, GraduationCap, LoaderCircle, LockKeyhole, Megaphone, MessageSquareText, Minus, Monitor, MoreHorizontal, Power, Radio, RefreshCw, ShieldCheck, Sparkles, Square, Terminal, Trash2, Wifi, X, FileText, KeyRound, Palette } from 'lucide-react';
 import { Schedule } from './QuietHours';
-import { NoticeDetail } from './SchoolNotices';
+import { NoticeDetail, SchoolImages } from './SchoolNotices';
 import type { Preferences, Appearance } from './types';
 import { CarrierPicker, carrierName, sessionAccount, useSchool, useColors, colorKey } from './YibinUi';
 import type { ReactNode } from 'react';
@@ -12,7 +12,7 @@ import { AccountSwitcher } from './AccountSwitcher';
 import { OverviewSchemeCard } from './OverviewSchemeCard';
 import { NetworkModePicker, intervalText, parseGuardInterval } from './NetworkModePicker';
 import { usePortalOverview, portalGreeting } from './PortalOverview';
-import { useAnnouncements } from './Announcements';
+import { useAnnouncements, useNoticeReminders } from './Announcements';
 import guardInterval from '../electron/guard-interval.json';
 import { GlassTopbar, Sidebar, tabs } from './Sidebar';
 import type { Tab } from './Sidebar';
@@ -47,6 +47,7 @@ function Modal({ titleId, children, onClose, small = false, busy = false, error,
     const dialog = dialogRef.current;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialog?.showModal();
+    dialog?.querySelector<HTMLElement>('[data-initial-focus]')?.focus({ preventScroll: true });
     return () => { dialog?.close(); if (previousFocus?.isConnected) previousFocus.focus(); };
   }, []);
   return <dialog ref={dialogRef} className={`modal${small ? ' small-modal' : ''}${className ? ` ${className}` : ''}`} aria-modal="true" aria-labelledby={titleId} aria-busy={busy} onCancel={event => { event.preventDefault(); if (!busy) onClose(); }} onClick={event => {
@@ -373,9 +374,15 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
   const portalSession = snapshot?.portalSessionId;
   const { overview: portalOverview, refreshing: portalRefreshing, refresh: refreshPortal } = usePortalOverview(portalSession);
   const windowsDesktop = snapshot?.app.platform === 'win32';
-  const { notices, pending, requested, acknowledge } = useAnnouncements(Boolean(onlineSettings?.configured), tab === 'overview' || tab === 'messages');
-  const { school, schoolAlert, dismiss } = useSchool();
-  const noticeDialog = busy || manageOpen || accountSwitchOpen || feedbackOpen || help || inspectedLog ? null : requested ?? pending;
+  const { notices, unreadIds, acknowledge } = useAnnouncements(Boolean(onlineSettings?.configured), tab === 'overview' || tab === 'messages');
+  const school = useSchool();
+  const { pending, unreadCount } = useNoticeReminders();
+  const noticeBlocked = busy || manageOpen || accountSwitchOpen || feedbackOpen || help || inspectedLog ||
+    snapshot?.connection.status === 'connecting' || snapshot?.connection.status === 'disconnecting';
+  const noticeDialog = !pending || noticeBlocked ? null : pending.source === 'school'
+    ? school.find(n => !n.read && n.fingerprint === pending.keys[0])
+    : notices.find(n => n.id + ':' + n.revision === pending.keys[0] && unreadIds.includes(n.id));
+  const deferNotices = () => { if (pending) void api.deferNotices(pending.token).catch(() => {}); };
   const windowReleaseBlocked = !snapshot || busy || manageOpen || accountSwitchOpen || feedbackOpen || feedbackHasDraft || Boolean(help || inspectedLog || password) ||
     username !== snapshot.settings.username || remember !== snapshot.settings.rememberPassword ||
     reconnectInterval !== String(snapshot.settings.reconnectIntervalSeconds) ||
@@ -652,7 +659,7 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
     <div className="settings-row"><div><strong>减少动态效果</strong><p>关闭页面切换、流光与装饰动画</p></div><Toggle label="减少动态效果" checked={prefs.reducedMotion} onChange={reducedMotion => void prefer({ reducedMotion })}/></div>
   </section>;
   return <div className={`app-shell${switchFx ? ` ${switchFx}` : ''}`} data-acrylic={snapshot.app.windowGlass || undefined} data-character={prefs.characterMode}>
-    <Sidebar tab={selectedTab} liquid={liquidGlass} acrylic={snapshot.app.windowGlass} unread={school.filter(item => !item.read).length + Number(Boolean(pending))} version={snapshot.app.version}
+    <Sidebar tab={selectedTab} liquid={liquidGlass} acrylic={snapshot.app.windowGlass} unread={unreadCount} version={snapshot.app.version}
       onSelect={setTab} onHelp={openHelp} />
 
     <div className="main-shell">
@@ -788,8 +795,8 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
           </section>
           <section className="card settings-card"><div className="card-heading"><div className="section-title"><span className="icon-tile"><Megaphone size={19}/></span><div><h2>微连开发者公告</h2><p>功能更新与服务通知</p></div></div></div>
       <div className="announcement-list">
-        {notices.map(notice => <details key={notice.id} onToggle={event => { if (event.currentTarget.open) acknowledge(notice); }}>
-          <summary>{notice.title}</summary>
+        {notices.map(notice => <details key={notice.id + ':' + notice.revision} onToggle={event => { if (event.currentTarget.open) acknowledge(notice); }}>
+          <summary>{unreadIds.includes(notice.id) && <span className="badge">新</span>} {notice.title}</summary>
           <p className="community-text">{notice.text}</p>
           <p className="community-receipt">有效至 <time dateTime={new Date(notice.endsAt).toISOString()}>{communityTime.format(notice.endsAt)}</time></p>
         </details>)}
@@ -800,7 +807,7 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
         </details>
       </div>
           </section>
-          <section className="card settings-card"><div className="settings-row"><div><strong>公告提醒</strong><p>关闭提醒后仍可在消息中心阅读</p></div><select className="settings-select" aria-label="公告提醒" value={prefs.notices} onChange={e => void prefer({ notices: e.target.value as Preferences["notices"] })}><option value="system">系统通知</option><option value="app">应用内提醒</option><option value="off">关闭提醒</option></select></div>
+          <section className="card settings-card"><div className="settings-row"><div><strong>Windows 公告通知</strong><p>校方及开发者公告更新时发送系统通知，关闭后仍会在微连内显示公告</p></div><Toggle label="Windows 公告通知" checked={prefs.notices === 'system'} onChange={value => void prefer({ notices: value ? 'system' : 'app' })}/></div>
             <div className="settings-row"><div><strong>给开发者留言</strong><p>提交问题、建议，或查看本机留言与回复</p></div><button className="button secondary small" onClick={() => setFeedbackOpen(true)}>我的留言<ChevronRight size={14}/></button></div>
           </section>
         </div>}
@@ -854,13 +861,30 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
     </div>
 
     {toast && <div className={`toast ${toast.error ? 'error' : ''}`} role="alert">{toast.error ? <CircleHelp size={19} /> : <Check size={19} />}<span>{shortText(toast.message)}</span><button aria-label="关闭提示" onClick={() => setToast(null)}><X size={16} /></button></div>}
-    {schoolAlert && !toast && <div className="toast" role="status"><Megaphone size={16}/><button className="text-button" onClick={() => { dismiss(); setTab("messages"); }}>校方公告更新 · {schoolAlert}</button><button aria-label="关闭公告提醒" onClick={dismiss}><X size={16}/></button></div>}
     <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} onDraftChange={setFeedbackHasDraft} />
-    {noticeDialog && <Modal key={noticeDialog.id + ':' + noticeDialog.revision} titleId="announcement-dialog-title" onClose={() => {}} className="announcement-dialog">
-      <h2 id="announcement-dialog-title">微连开发者公告</h2>
-      <h3>{noticeDialog.title}</h3>
-      <p className="community-text">{noticeDialog.text}</p>
-      <div className="modal-actions"><button type="button" className="button primary" onClick={() => acknowledge(noticeDialog)}>确认</button></div>
+    {pending && noticeDialog && <Modal key={pending.keys[0]} titleId="announcement-dialog-title" onClose={deferNotices} className="notice-reader">
+      <header className="notice-source">
+        <span className="notice-emblem">{'source' in noticeDialog ? <GraduationCap size={22}/> : <Megaphone size={20}/>}</span>
+        <div>
+          <h2 id="announcement-dialog-title" data-initial-focus tabIndex={-1}>{'source' in noticeDialog ? '校方公告更新' : '微连开发者公告'}</h2>
+          <small>{'source' in noticeDialog ? '摘录自学校官方认证门户' : '来自 ' + author}</small>
+        </div>
+        <span className="notice-progress" aria-label="阅读进度">{pending.total - pending.keys.length + 1} / {pending.total}</span>
+        <button className="notice-close" type="button" aria-label="稍后阅读" title="稍后阅读" onClick={deferNotices}><X size={17}/></button>
+      </header>
+      <article tabIndex={0} className="notice-body">
+        <h3>{noticeDialog.title}</h3>
+        <time>{'source' in noticeDialog ? '收录于 ' + communityTime.format(noticeDialog.updatedAt) : '发布于 ' + communityTime.format(noticeDialog.startsAt)}</time>
+        <p>{'source' in noticeDialog ? noticeDialog.text.slice(noticeDialog.title.length).trim() : noticeDialog.text}</p>
+        {'source' in noticeDialog && <SchoolImages notice={noticeDialog}/>}
+      </article>
+      <footer className="notice-actions">
+        <button type="button" className="text-button" onClick={() => { deferNotices(); setTab('messages'); }}><MessageSquareText size={15}/>查看消息中心</button>
+        <button type="button" className="button primary" onClick={() => {
+          if ('source' in noticeDialog) void api.readSchoolNotice(noticeDialog.id).catch(() => {});
+          else acknowledge(noticeDialog);
+        }}>{pending.keys.length > 1 ? <>下一条 <ArrowRight size={15}/></> : <>知道了 <Check size={15}/></>}</button>
+      </footer>
     </Modal>}
     {inspectedLog && <ResponseDialog entry={inspectedLog} onClose={() => setInspectedLog(null)} />}
     {help && <Modal titleId="help-title" onClose={() => setHelp(false)}><h2 id="help-title">使用帮助</h2><div className="help-step"><div><strong>接入校园网</strong><p>使用宿舍网线、WIFI-STU、原宿舍无线或 CDUTYB-WEB，首次连接宿舍网络时请先核实</p></div></div><div className="help-step"><div><strong>填写账号</strong><p>宿舍网使用完整账号，移动 @cm、联通 @cu、电信 @ct，免费网自动使用学号</p></div></div><div className="help-step"><div><strong>网络故障</strong><p>在活动日志查看网络变化，手动注销后可在网络管理恢复守护</p><p>网络服务投诉电话 0831-6166206 · 科教网络运维报修小程序</p></div></div><div className="modal-actions"><button className="button secondary" onClick={openPortal}>打开认证页</button><button className="button primary" onClick={() => setHelp(false)}>知道了</button></div></Modal>}

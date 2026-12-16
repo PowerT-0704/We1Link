@@ -14,6 +14,7 @@ process.env.CAMPUS_LINK_ONLINE_URL = '';
 process.env.VITE_DEV_SERVER_URL = '';
 const root = path.resolve(__dirname, '../artifacts/preview');
 const version = require(path.join(root, 'package.json')).version;
+const demo = process.argv.includes('--notices') ? require('./notice-preview.cjs').previewNotices(root) : null;
 const time = Date.now();
 const id = '202600115@ct';
 if (!process.argv.includes('--welcome')) {
@@ -80,11 +81,12 @@ function changeMode(value) {
   if (latest && window && !window.isDestroyed()) window.reload();
 }
 app.on('browser-window-created', (_, win) => {
-  if (window && !window.isDestroyed()) return;
+  if (demo?.isBanner() || (window && !window.isDestroyed())) return;
   window = win;
+  demo?.attach(win);
   win.webContents.on('did-finish-load', () => {
     if (process.argv.includes('--welcome')) void win.webContents.insertCSS('.welcome-bar span::after{content:" · 隔离预览，请使用示例账号和密码";margin-left:8px;color:var(--green-dark)}');
-    void win.webContents.insertCSS('.system-status::before{content:"模拟 · F7 外观 / F8 账号 / F9 动作";margin-right:6px;color:var(--green-dark)}');
+    if (!demo) void win.webContents.insertCSS('.system-status::before{content:"模拟 · F7 外观 / F8 账号 / F9 动作";margin-right:6px;color:var(--green-dark)}');
   });
   if (process.argv.includes('--announcement')) {
     win.webContents.once('did-finish-load', async () => {
@@ -146,11 +148,13 @@ app.on('browser-window-created', (_, win) => {
 });
 const realHandle = ipcMain.handle.bind(ipcMain);
 ipcMain.handle = (channel, handler) => realHandle(channel, async (event, ...args) => {
+  if (demo && ['campus:getSchoolNotices','campus:getAnnouncementState'].includes(channel)) return handler(event, ...args);
   switch (channel) {
     case 'campus:getPortalOverview':
       reads++;
       if (process.argv.includes('--exercise-retry') && reads === 1) return { status: 'unavailable' };
       return { status: 'ready', name: '示例同学', account: id, deviceCount: process.argv.includes('--exercise-retry') ? reads : 3, localAddress: '192.0.2.18' };
+    case 'campus:getNoticeReminders': case 'campus:deferNotices': break;
     case 'campus:getSchoolNotices': return [mockNotice];
     case 'campus:getOnlinePresence':
       if (process.argv.includes('--exercise-retry') && ++presenceReads === 1) return null;
@@ -159,7 +163,7 @@ ipcMain.handle = (channel, handler) => realHandle(channel, async (event, ...args
     case 'campus:setOnlineParticipation': return { ...await handler(event, ...args), configured:true };
     case 'campus:getFeedbackStatus': return false;
     case 'campus:getMyFeedback': return { items: [], more: false };
-    case 'campus:getAnnouncementState': return { pending: null, requested: null, notices: [{ id: 'preview', title: '微连桌面预览', text: '当前使用模拟数据，按 F8 切换首页状态', startsAt: time, endsAt: time + 86400000, revision: 1 }] };
+    case 'campus:getAnnouncementState': return { unreadIds: [], pending: null, requested: null, notices: [{ id: 'preview', title: '微连桌面预览', text: '当前使用模拟数据，按 F8 切换首页状态', startsAt: time, endsAt: time + 86400000, revision: 1 }] };
     case 'campus:disconnect': paused = true; changeMode('login'); return mock(latest);
     case 'campus:connect':
     case 'campus:connectAccount': paused = false; changeMode('online'); return mock(latest);

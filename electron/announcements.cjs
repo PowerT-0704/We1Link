@@ -90,9 +90,15 @@ class Announcements {
     const requested = this.visible && active.find(item => item.id === this.requested?.id && item.revision === this.requested.revision);
     return {
       notices: this.preference ? active : active.filter(confirmed),
+      unreadIds: active.filter(item => !confirmed(item)).map(item => item.id),
       pending: (!this.preference || this.preference() === 'app') && this.history.imported && this.visible ? active.find(item => !confirmed(item)) ?? null : null,
       requested: requested || null,
     };
+  }
+
+  knownUpdate(item) {
+    const known = Math.max(this.history.acknowledged[item.id]?.revision ?? 0, this.history.notified[item.id]?.revision ?? 0);
+    return known > 0 && known < item.revision;
   }
 
   acknowledge(id, revision) {
@@ -131,13 +137,13 @@ class Announcements {
       }
       if (changed) this.saveHistory();
     }
-    this.onChange(this.snapshot());
+    this.onChange(this.snapshot(), this.received && !this.suspended ? unread : null);
   }
 
   scheduleExpiry() {
     this.cancel(this.expiry);
     const now = this.now();
-    const next = Math.min(...this.all.map(item => item.endsAt).filter(time => time > now));
+    const next = Math.min(...this.all.flatMap(item => [item.startsAt, item.endsAt]).filter(time => time > now));
     if (!Number.isFinite(next)) return;
     this.expiry = this.schedule(() => { this.publish(); this.scheduleExpiry(); }, Math.min(MAX_TIMER, Math.max(1, next - now)));
     this.expiry?.unref?.();
@@ -149,7 +155,13 @@ class Announcements {
     this.cancel(this.timer);
     this.request = Promise.resolve().then(this.fetchNotices).then(items => {
       if (this.disposed) return;
-      this.all = items;
+      // Developer data must never select the portal-specific rendering branch.
+      this.all = items.map(item => {
+        if (!Object.hasOwn(item, 'source')) return item;
+        const { source, ...notice } = item;
+        return notice;
+      });
+      this.received = true;
       if (this.preference && !this.history.baseline) {
         this.history.baseline = true;
         this.history.imported = true;

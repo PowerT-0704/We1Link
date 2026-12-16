@@ -3,11 +3,18 @@
 const { contextBridge, ipcRenderer } = require('electron');
 const invoke = method => (...args) => ipcRenderer.invoke(`campus:${method}`, ...args);
 contextBridge.exposeInMainWorld('campus', Object.freeze({
+  getNoticeReminders: invoke('getNoticeReminders'),
+  deferNotices: invoke('deferNotices'),
+  onNoticeReminders(callback) {
+    const listener = (_event, state) => callback(state);
+    ipcRenderer.on('campus:notice-reminders', listener);
+    return () => ipcRenderer.removeListener('campus:notice-reminders', listener);
+  },
   getSchoolNotices: invoke('getSchoolNotices'),
   readSchoolNotice: invoke('readSchoolNotice'),
   schoolImage: invoke('schoolImage'),
   onSchoolNotices(callback) {
-    const listener = (_event, items, changes) => callback(items, changes);
+    const listener = (_event, items) => callback(items);
     ipcRenderer.on('campus:school', listener);
     return () => ipcRenderer.removeListener('campus:school', listener);
   },

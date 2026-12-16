@@ -33,7 +33,7 @@ async function check(scale) {
     const nav = async name => {
       await page.locator('nav').getByRole('button', { name, exact: true }).click();
       await page.getByText(name, { exact: true }).and(page.locator('.breadcrumb strong')).waitFor();
-      await wait(400);
+      await page.waitForFunction(() => document.querySelector('.nav-glider')?.getAnimations().length === 0);
     };
     await page.locator('.connection-banner').waitFor();
     const size = scale === 1 ? [1260, 850] : scale === 1.25 ? [940, 650] : scale === 1.5 ? [820, 580] : [720, 520];

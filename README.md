@@ -7,11 +7,11 @@
 [![最新版本](https://img.shields.io/github/v/release/PowerT-0704/We1Link?style=flat-square&label=Release&color=0c947e)](https://github.com/PowerT-0704/We1Link/releases/latest)
 [![累计下载](https://img.shields.io/github/downloads/PowerT-0704/We1Link/total?style=flat-square&label=Downloads&color=168d9a)](https://github.com/PowerT-0704/We1Link/releases)
 [![GitHub Stars](https://img.shields.io/github/stars/PowerT-0704/We1Link?style=flat-square&label=Stars&color=e3a03e)](https://github.com/PowerT-0704/We1Link/stargazers)
-[![Windows x64](https://img.shields.io/badge/Windows-x64-3976c1?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/tag/v1.1.0)
-[![v1.1.0 构建校验](https://img.shields.io/badge/v1.1.0-SHA--256-347f91?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/download/v1.1.0/We1Link-Setup-1.1.0.exe.sha256)
+[![Windows x64](https://img.shields.io/badge/Windows-x64-3976c1?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/tag/v1.1.1)
+[![v1.1.1 构建校验](https://img.shields.io/badge/v1.1.1-SHA--256-347f91?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/download/v1.1.1/We1Link-Setup-1.1.1.exe.sha256)
 [![MIT 许可](https://img.shields.io/badge/License-MIT-657a99?style=flat-square)](LICENSE)
 
-[**📥 下载 Windows x64**](https://github.com/PowerT-0704/We1Link/releases/download/v1.1.0/We1Link-Setup-1.1.0.exe)　·　[**版本更新**](CHANGELOG.md)　·　[**使用指南**](docs/usage.md)　·　[**问题反馈**](https://github.com/PowerT-0704/We1Link/issues)　·　[**作者主页**](https://github.com/PowerT-0704)
+[**📥 下载 Windows x64**](https://github.com/PowerT-0704/We1Link/releases/download/v1.1.1/We1Link-Setup-1.1.1.exe)　·　[**版本更新**](CHANGELOG.md)　·　[**使用指南**](docs/usage.md)　·　[**问题反馈**](https://github.com/PowerT-0704/We1Link/issues)　·　[**作者主页**](https://github.com/PowerT-0704)
 
 </div>
 
@@ -23,12 +23,14 @@
     <img src="docs/gallery/gradient-light.webp" width="100%" alt="现代渐变主题的连接概览，宜宾江景下方显示网络类型、在线设备和连接偏好" />
   </picture>
   <br />
-  <sub>v1.1.0 · 校园里的新色彩　｜　现代渐变 · 宜宾江景　｜　页面截图使用隔离的示例数据</sub>
+  <sub>现代渐变 · 宜宾江景　｜　页面截图使用隔离的示例数据</sub>
 </p>
+
+> **v1.1.1 · 两种公告，一处查看**　点击 Windows 通知即可阅读校方或开发者公告。正在上课？按 Esc 暂缓阅读，下次回到微连时再看。本次也修复了任务栏误显示 Electron 图标的问题。[查看公告与提醒设置 →](docs/usage.md#notices)
 
 ## 🚀 第一次连接
 
-1. **下载安装。** 选择 [We1Link-Setup-1.1.0.exe](https://github.com/PowerT-0704/We1Link/releases/download/v1.1.0/We1Link-Setup-1.1.0.exe)。安装包未签名，请先[核对 SHA-256](docs/usage.md#verify)。
+1. **下载安装。** 选择 [We1Link-Setup-1.1.1.exe](https://github.com/PowerT-0704/We1Link/releases/download/v1.1.1/We1Link-Setup-1.1.1.exe)。安装包未签名，请先[核对 SHA-256](docs/usage.md#verify)。
 2. **接入校园网。** 插入宿舍网线，或在 Windows 中连接校园 Wi-Fi。首次启动请阅读隐私说明，勾选参与在线守护统计后进入下一步。之后可在设置中退出统计。
 3. **填写账号。** 选择外观，输入学号、密码及运营商。已带 `@cm`、`@cu` 或 `@ct` 的账号可以直接粘贴。保存后点击「连接校园网」，首次使用宿舍网络时请核对并确认网络。
 
@@ -42,7 +44,7 @@
 | 🛡️ 网络临时中断 | 监听网卡和路由变化，确认离线后再重连。检测间隔可设为 3–3600 秒，默认 10 秒。主动注销或暂停后保持离线。 |
 | 👤 切换账号 | 保存多个账号、指定启动账号、隐藏学号。可用 Windows 系统加密保存密码，也可仅在本次运行使用。 |
 | 🖥️ 查看设备 | 在连接概览查看当前网络、本机地址和在线设备数量，按需刷新或前往校方自助服务。 |
-| 💬 查看校园消息 | 集中阅读学校公告和开发者通知，向开发者留言并查看回复。 |
+| 💬 查看校园消息 | 学校和开发者公告按来源分组，消息中心标出未读篇数。也可以在这里留言并查看回复。 |
 | 🌙 休息与节能 | 托盘常驻，效率模式可释放界面占用的内存。夜间节能时段可单独设置。 |
 
 ## 🎨 四套外观，选你喜欢的那一套
@@ -85,6 +87,8 @@ npm run build -- --preview
 ```
 
 隔离预览使用模拟数据，不连接校园网。按 **F7** 切换外观、**F8** 切换账号状态、**F9** 体验小恐龙的不同动作。
+
+将最后一条命令的 `--review` 换成 `--notices` 可预览公告。按 **F6** 模拟两类公告，按 **F10** 在窗口最小化后模拟通知。示例横幅仅在预览环境中显示。
 
 <details>
 <summary><strong>展开查看测试与 Windows 打包命令</strong></summary>

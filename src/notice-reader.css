@@ -1,0 +1,42 @@
+/* Keep the source and actions in view even for long campus bulletins. */
+dialog.modal.notice-reader {
+  --notice-tone:var(--green-dark);
+  --notice-tint:color-mix(in srgb,var(--green) 10%,var(--surface));
+  --notice-ink:var(--d-ink,#233d35);
+  --notice-sub:var(--d-sub,#5a716a);
+  --gutter:clamp(22px,3vw,30px);
+  width:min(548px,92vw); max-width:none; max-height:min(680px,88vh); padding:0;
+  background:var(--surface); color:var(--notice-ink); overflow:hidden; border-color:var(--border);
+}
+dialog.notice-reader[open] { display:flex; flex-direction:column; }
+:root[data-theme=dark] .notice-reader { --notice-ink:var(--ink,#e0ece9); --notice-sub:var(--sub,#aec4be); }
+.notice-source,.notice-actions {
+  display:flex; gap:13px; align-items:center; flex:none; padding:20px var(--gutter);
+}
+.notice-source { background:linear-gradient(110deg,var(--notice-tint),var(--surface) 86%); border-bottom:1px solid var(--border); }
+.notice-source .notice-emblem,.notice-close {
+  display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:12px;
+  border:1px solid color-mix(in srgb,var(--green) 20%,var(--surface)); color:var(--notice-tone); background:var(--surface);
+}
+.modal.notice-reader .notice-source h2 { margin:0; font-size:16px; color:var(--notice-ink); line-height:1.5; }
+.notice-source h2:focus { outline:none; }
+.notice-source small,.notice-reader .notice-body time { font-size:11.5px; line-height:1.7; color:var(--notice-sub); }
+.notice-progress { margin-left:auto; font-size:12px; font-variant-numeric:tabular-nums; color:var(--notice-tone); font-weight:600; }
+.notice-source .notice-close { width:30px; height:30px; color:var(--notice-sub); background:none; border:none; margin-right:-6px; }
+.notice-source .notice-close:hover { color:var(--notice-ink); background:var(--notice-tint); }
+.notice-reader .notice-body { min-height:0; padding:25px var(--gutter) 28px; overflow:auto; overscroll-behavior:contain; overflow-wrap:anywhere; user-select:text; outline-offset:-3px; }
+.notice-reader .notice-body h3 { font-size:20px; line-height:1.55; font-weight:650; margin:0 0 6px; color:var(--notice-ink); }
+.notice-reader .notice-body p { font-size:14px; line-height:1.95; white-space:pre-wrap; margin:17px 0 0; color:var(--notice-ink); }
+.notice-reader .notice-body p:empty { display:none; }
+.notice-body img { display:block; margin:14px auto; max-width:100%; border-radius:10px; }
+.notice-body button { padding:9px 13px; margin-top:18px; color:var(--notice-tone); background:var(--notice-tint); border:1px solid var(--border); border-radius:9px; font-size:13px; }
+.notice-actions { padding-block:16px; border-top:1px solid var(--border); justify-content:space-between; }
+.notice-actions .button { min-width:106px; height:38px; }
+.notice-actions .text-button { display:flex; align-items:center; gap:7px; color:var(--notice-tone); font-size:12px; }
+:root[data-appearance=neumorphic] .notice-source { background:var(--surface); }
+:root[data-appearance=neumorphic] .notice-emblem { box-shadow:var(--raised); border-color:transparent; }
+:root[data-appearance=gradient] .notice-source { background:linear-gradient(115deg,var(--notice-tint),color-mix(in srgb,#648df5 10%,var(--surface))); }
+@media(max-height:610px) {
+  .notice-source,.notice-actions { padding-block:13px; }
+  .notice-reader .notice-body { padding-block:18px; }
+}
