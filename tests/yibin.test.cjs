@@ -69,7 +69,15 @@ for (const row of [ethernet, wireless, { ...wireless, label: 'B1-305-5G' }]) {
     await service.onNetworkChanged();
     if (service.network.hold) await service.releaseHold();
     assert.equal(logins.at(-1), '20260001');
-    assert.equal(service.snapshot().settings.username, '20260001@ct');
+    const free = service.snapshot();
+    assert.equal(free.settings.username, '20260001@ct');
+    assert.equal(free.network.state, 'remembered');
+    assert.equal(free.network.trusted, true);
+    assert.equal(free.connection.monitoring, true);
+    const records = JSON.parse(fs.readFileSync(service.file, 'utf8')).networkPreferences.records.filter(r => r.type === 'wireless');
+    assert.equal(records.length, 1);
+    assert.equal(records[0].label, 'CDUTYB-WEB');
+    if (row.type === 'wireless') assert.equal(records[0].id, snapshot.network.records[0].id);
     assert.ok(!fs.readFileSync(service.file, 'utf8').includes('mock-only'));
     assert.ok(!JSON.stringify(service.snapshot()).includes('mock-only'));
   });
@@ -181,6 +189,87 @@ test('saving two accounts, switching default and clearing all stored credentials
   assert.equal(service.snapshot().savedAccounts.filter(a => a.encrypted).length, 0);
   assert.doesNotMatch(fs.readFileSync(service.file, 'utf8'), /"encrypted"/);
 });
+for (const rememberPassword of [true, false]) {
+  test('a password update for a selected account survives logout and re-login, saved=' + rememberPassword, async t => {
+    const passwords = [];
+    const { service } = makeService(t, ethernet, { operation: async (profile, action, context) => {
+      if (action === 'login') passwords.push(context.password);
+      return { online:action === 'login', portalUrl:profile.homepage, message:'test' };
+    } });
+    const username = service.settings.username;
+    const home = { profileId:defaultProfile.id, username, acceptExisting:true };
+    await service.connectAccount(home);
+    const changed = service.setCredentials({ username, password:'updated-mock', rememberPassword });
+    assert.equal(changed.selectedAccount.credentialStatus.storage, rememberPassword ? 'encrypted' : 'session');
+    assert.equal(service.reconnectCredentials().password, 'updated-mock');
+    assert.equal(JSON.stringify(changed).includes('updated-mock'), false);
+    await service.disconnect();
+    await service.connectCurrent();
+    await service.disconnect();
+    await service.connectAccount(home);
+    assert.deepEqual(passwords, ['mock-only', 'updated-mock', 'updated-mock']);
+    assert.equal(service.snapshot().selectedAccount.credentialStatus.storage, rememberPassword ? 'encrypted' : 'session');
+    if (!rememberPassword) assert.equal(JSON.parse(fs.readFileSync(service.file, 'utf8')).credential, null);
+  });
+}
+
+test('a pending tray route check preserves a new appearance and session-only choice', async t => {
+  const { service, driver } = makeService(t, ethernet);
+  const username = service.settings.username;
+  driver.route = async () => {
+    driver.route = async () => ethernet;
+    service.setAppearance('glass');
+    service.setCredentials({ username, password:'session-mock', rememberPassword:false });
+    return ethernet;
+  };
+  const snapshot = await service.connectCurrent();
+  assert.equal(snapshot.connection.status, 'connected');
+  assert.equal(snapshot.settings.appearance, 'glass');
+  assert.equal(snapshot.settings.rememberPassword, false);
+  assert.equal(snapshot.settings.autoConnect, false);
+  assert.equal(service.session.password, 'session-mock');
+  assert.equal(JSON.parse(fs.readFileSync(service.file, 'utf8')).credential, null);
+});
+
+test('a pending tray route check stops when the account changes', async t => {
+  const { service, driver, logins } = makeService(t, ethernet);
+  driver.route = async () => {
+    service.setCredentials({ username:'20260002@cm', password:'secondary-mock', rememberPassword:true });
+    return ethernet;
+  };
+  await assert.rejects(service.connectCurrent(), /账号已变化/);
+  assert.equal(service.settings.username, '20260002@cm');
+  assert.deepEqual(logins, []);
+});
+
+test('an in-flight account login cannot overwrite a newer session-only password', async t => {
+  const { service } = makeService(t, ethernet, { operation: async (profile, action) => {
+    if (action === 'login') service.setCredentials({ username:service.settings.username, password:'new-mock', rememberPassword:false });
+    return { online:action === 'login', portalUrl:profile.homepage, message:'test' };
+  } });
+  const snapshot = await service.connectAccount({ profileId:defaultProfile.id, username:service.settings.username, password:'initial-mock', rememberPassword:true });
+  assert.equal(service.session.password, 'new-mock');
+  assert.equal(service.reconnectCredentials().password, 'new-mock');
+  assert.equal(service.selectedAccount.password, 'new-mock');
+  assert.equal(snapshot.selectedAccount.credentialStatus.storage, 'session');
+  assert.equal(JSON.parse(fs.readFileSync(service.file, 'utf8')).credential, null);
+});
+
+test('editing the default credentials leaves the selected secondary account intact', async t => {
+  const { service } = makeService(t, ethernet);
+  const username = service.settings.username;
+  await service.connectAccount({ profileId:defaultProfile.id, username:'20260002@cu', password:'secondary-mock', rememberPassword:true });
+  service.setCredentials({ username, password:'new-primary-mock', rememberPassword:false });
+  assert.equal(service.selectedAccount.password, 'secondary-mock');
+  assert.equal(service.reconnectCredentials().password, 'secondary-mock');
+  assert.equal(service.snapshot().selectedAccount.credentialStatus.storage, 'encrypted');
+  assert.equal(service.snapshot().savedAccounts.some(item => item.encrypted), true);
+  const cleared = service.clearCredentials();
+  assert.equal(cleared.savedAccounts.some(item => item.encrypted), false);
+  assert.equal(cleared.selectedAccount, null);
+  assert.equal(service.reconnectCredentials(), null);
+});
+
 test('three consecutive failed automatic login submissions pause even if status checks work', async t => {
   const { service } = makeService(t, ethernet);
   await service.connect({});
@@ -201,6 +290,44 @@ test('stale wireless scope is invalid immediately after Windows changes the netw
   await service.connect({});
   driver.rows = [{ ...wireless, label: 'personal-hotspot' }];
   assert.equal(service.network.usable(service.network.current), false);
+});
+test('a reused wireless ID needs a new route and a fresh confirmation before replacing the dorm name', async t => {
+  const confirmations = [];
+  const { service, driver, logins } = makeService(t, wireless, {
+    confirmDorm: async row => { confirmations.push(row.label); return true; },
+  });
+  await service.initialize();
+  const original = await service.connect({});
+  const renamed = { ...wireless, label: 'B4-201' };
+  driver.rows = [renamed];
+  driver.route = async () => wireless;
+  assert.equal(await service.network.open(defaultProfile, {}, service.networkPreferences), null);
+  driver.route = async () => renamed;
+  await service.onNetworkChanged();
+  assert.equal(service.snapshot().network.trusted, false);
+  assert.deepEqual(service.snapshot().network.records, original.network.records);
+  assert.deepEqual(logins, ['20260001@ct']);
+  const renewed = await service.connect({});
+  assert.deepEqual(confirmations, ['WIFI-STU', renamed.label]);
+  assert.equal(renewed.network.trusted, true);
+  assert.deepEqual(renewed.network.records, [{ ...original.network.records[0], label: renamed.label }]);
+});
+test('a wireless rename cannot inherit a stored portal on a different port', async t => {
+  const { service, driver } = makeService(t, wireless);
+  await service.initialize();
+  await service.connect({});
+  const previous = service.networkPreferences.records[0];
+  const other = new URL(defaultProfile.homepage);
+  other.port = '8181';
+  previous.portal = other.origin;
+  driver.rows = [{ ...wireless, label: 'B4-201' }];
+  service.operation = async profile => ({ online: true, portalUrl: profile.homepage, message: 'browser' });
+  await service.onNetworkChanged();
+  const snapshot = service.snapshot();
+  assert.equal(snapshot.network.trusted, false);
+  assert.equal(snapshot.network.records[0].label, wireless.label);
+  assert.equal(service.networkPreferences.records[0].portal, other.origin);
+  assert.equal(snapshot.logs.filter(entry => entry.message === '已核实认证入口并自动记住当前校园网。').length, 1);
 });
 test('browser authentication never supplies the locally saved identity as the active account', async t => {
   const { service } = makeService(t, ethernet, {
@@ -608,9 +735,9 @@ test('a hostile relay cannot set a new portal, request a logout or receive a pas
   assert.doesNotMatch(JSON.stringify(service.logs), /ab1234567890/);
 });
 
-function browserFixture(t, row = ethernet) {
+function browserFixture(t, row = ethernet, start = '2026-12-14T12:00+08:00') {
   let authenticated = false;
-  let now = Date.parse('2026-12-14T12:00+08:00');
+  let now = Date.parse(start);
   const actions = [];
   const timers = new Set();
   const { service, driver } = makeService(t, row, {
@@ -662,6 +789,20 @@ for (const row of [ethernet, wireless, { ...wireless, label: 'CDUTYB-WEB' }]) {
     assert.equal(service.logs.filter(item => item.message === '已重新连接校园网。').length, 1);
   });
 }
+
+test('night-time browser observation honours quiet hours and resumes normal checks after wake time', async t => {
+  const { service, timers, actions, advance } = browserFixture(t, ethernet, '2026-12-14T06:26+08:00');
+  service.saveSettings({ autoReconnect:false });
+  await service.initialize();
+  assert.equal(service.network.current.portalVerified, true);
+  assert.equal(service.snapshot().recovery, 'quiet');
+  assert.equal(timers.size, 1);
+  assert.equal([...timers][0].delay, 300000);
+  await advance();
+  assert.deepEqual(actions, ['status', 'status']);
+  assert.equal(timers.size, 1);
+  assert.equal([...timers][0].delay, 3000);
+});
 
 test('guard off still observes and remembers browser sessions without initiating authentication', async t => {
   const { service, actions, advance, setOnline } = browserFixture(t);

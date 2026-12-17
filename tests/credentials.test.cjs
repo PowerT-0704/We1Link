@@ -81,7 +81,7 @@ test('a temporarily locked vault preserves ciphertext and startup preference acr
   assert.deepEqual(calls, ['status']);
   assert.equal(locked.settings.autoConnect, true);
   assert.equal(locked.snapshot().credentialStatus.needsRetry, true);
-  locked.setAppearance('classic');
+  locked.setAppearance('glass');
   assert.equal(JSON.parse(fs.readFileSync(f.file)).credential.encrypted, ciphertext);
   assert.equal(JSON.parse(fs.readFileSync(f.file)).settings.autoConnect, true);
   assert.throws(() => locked.retryCredentials(), /原密文已保留/);
@@ -240,7 +240,7 @@ test('write and rename failures retain disk, credentials, sessions and guard sta
     for (const action of [
       () => service.setCredentials({ username: 'other-account', password: 'replacement' }),
       () => service.clearCredentials(),
-      () => service.setAppearance('classic'),
+      () => service.setAppearance('glass'),
       () => service.setAccountVisibility('full'),
       () => service.saveSettings({ reconnectIntervalSeconds: 30 }),
       () => service.importProfile(JSON.stringify({ ...example, id: 'another-fixture' })),

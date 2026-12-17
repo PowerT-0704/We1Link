@@ -200,8 +200,8 @@ nav{position:relative}
 }
 .scheme-outline>rect{
   width:calc(100% - 1px);height:calc(100% - 1px);rx:calc(var(--scheme-radius) - .5px);
-  stroke:#e5f1fb;stroke-width:1.25px;stroke-linecap:round;
-  filter:drop-shadow(0 0 .75px #97afc5) drop-shadow(0 0 1.5px #b6cadb);
+  stroke:#64ab94;stroke-width:1.6px;stroke-linecap:round;
+  /* Avoid two offscreen SVG filter passes when this moving highlight first enters view. */
   stroke-dasharray:24px calc(var(--outline-perimeter, 25px) - 24px);
 }
 @media(prefers-reduced-motion:no-preference){

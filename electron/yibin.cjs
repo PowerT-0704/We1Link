@@ -4,7 +4,7 @@ const { CampusError } = require('./transport.cjs');
 const { Preferences, isQuiet } = require('./preferences.cjs');
 const { CampusService } = require('./service.cjs');
 const { defaultProfile, publicProfile } = require('./profiles.cjs');
-const { campusSsid, CampusNetwork } = require('./campus-network.cjs');
+const { campusSsid, CampusNetwork, sameNetwork } = require('./campus-network.cjs');
 
 // Cumulative startup checks at 2, 6, 14, 30, 60 and 120 seconds.
 const startupRefreshDelays = [2000, 4000, 8000, 16000, 30000, 60000];
@@ -42,12 +42,6 @@ class YibinNetwork extends CampusNetwork {
     return this.forgotten.has(scope.adapter.networkId + ':' + scope.adapter.type);
   }
 
-  usable(scope) {
-    if (!super.usable(scope)) return false;
-    return this.observer.rows.some(r => r.index === scope.adapter.index && r.networkId === scope.adapter.networkId &&
-      r.type === scope.adapter.type && (r.type === 'wired' || r.label === scope.adapter.label));
-  }
-
   observationChanged(mode) {
     if (this.observer.ready) {
       for (const key of this.forgotten) {
@@ -71,8 +65,7 @@ class YibinNetwork extends CampusNetwork {
       .sort((a, b) => Number(accessType(a) === 'free') - Number(accessType(b) === 'free'));
     const target = new URL(profile.homepage);
     for (const adapter of rows) {
-      const record = prefs.records.find(r => r.profileId === profile.id && r.type === adapter.type &&
-        r.networkId === adapter.networkId && r.portal === target.origin && (r.type === 'wired' || r.label === adapter.label));
+      const record = prefs.records.find(r => r.profileId === profile.id && sameNetwork(r, adapter) && r.portal === target.origin);
       const campusWifi = accessType(adapter) === 'free';
       if (!record && trustedOnly && !(campusWifiStatus && campusWifi)) continue;
       const scope = { adapter, record, signal, manual, mode: prefs.mode, profileId: profile.id, campusWifi, pinned: true };
@@ -123,29 +116,35 @@ class YibinService extends CampusService {
     const hasAccount = Boolean(this.settings.username || this.savedAccounts.some(account => account.username));
     this.appInfo.needsOnboarding = !hasAccount;
     this.presenceConsent ??= legacyParticipant ? 'accepted' : hasAccount ? 'withdrawn' : 'pending';
+    // An older consent covered guarded sessions only. Missing scope cannot widen it.
+    this.presenceScope ??= 'guard';
     this.appInfo.presenceConsent = this.presenceConsent;
+    this.appInfo.presenceScope = this.presenceScope;
   }
 
   finishWelcome(input) {
     if (!this.appInfo.needsOnboarding || input?.privacyAcknowledged !== true || input.skip !== undefined) {
       throw new Error('请先阅读并确认隐私说明');
     }
-    const { privacyAcknowledged, participate, ...account } = input;
+    const { privacyAcknowledged, participate, presenceScope = this.presenceScope, ...account } = input;
     const withdrawn = this.presenceConsent === 'withdrawn';
-    if (participate !== !withdrawn) throw new Error('请确认在线守护统计选项');
+    if (participate !== !withdrawn || !['guard', 'authenticated'].includes(presenceScope) ||
+        (this.presenceConsent !== 'pending' && presenceScope !== this.presenceScope)) throw new Error('请确认在线统计选项');
     if (typeof account.rememberPassword !== 'boolean') throw new Error('请选择密码保存方式');
     campusAccount(account.username);
     // One atomic settings write includes the consent, encrypted credentials and network options.
-    super.completeOnboarding(account, withdrawn ? 'withdrawn' : 'accepted');
+    super.completeOnboarding(account, withdrawn ? 'withdrawn' : 'accepted', presenceScope);
     this.preferences.select(this.settings.appearance);
     this.appInfo.presenceConsent = this.presenceConsent;
+    this.appInfo.presenceScope = this.presenceScope;
     this.appInfo.needsOnboarding = false;
   }
 
-  setPresenceChoice(enabled) {
-    if (this.appInfo.needsOnboarding || typeof enabled !== 'boolean') throw new Error('在线统计设置无效');
-    this.commit({ presenceConsent: enabled ? 'accepted' : 'withdrawn' });
+  setPresenceChoice(enabled, presenceScope = this.presenceScope) {
+    if (this.appInfo.needsOnboarding || typeof enabled !== 'boolean' || !['guard', 'authenticated'].includes(presenceScope)) throw new Error('在线统计设置无效');
+    this.commit({ presenceConsent: enabled ? 'accepted' : 'withdrawn', presenceScope });
     this.appInfo.presenceConsent = this.presenceConsent;
+    this.appInfo.presenceScope = this.presenceScope;
   }
 
   // Only fill gaps left by the regular guard. Passive checks never call connect().
@@ -175,7 +174,7 @@ class YibinService extends CampusService {
 
   scheduleBrowserSync() {
     if (!this.needsBrowserSync()) return this.cancelBrowserSync();
-    const delay = this.network.current?.portalVerified && !this.failures ? super.monitorDelay() : this.monitorDelay();
+    const delay = this.monitorDelay();
     if (this.browserTimer !== null && this.browserDelay === delay) return;
     this.cancelBrowserSync();
     this.browserDelay = delay;
@@ -224,10 +223,11 @@ class YibinService extends CampusService {
     this.scheduleBrowserSync();
   }
 
-  setAppearance(value) {
-    const result = super.setAppearance(value);
-    this.preferences.select(value);
-    return result;
+  setAppearance(value, onApplied) {
+    return super.setAppearance(value, () => {
+      this.preferences.select(value);
+      onApplied?.();
+    });
   }
 
   savePreferences(value) {
@@ -475,8 +475,9 @@ class YibinService extends CampusService {
     // An authenticated browser session is also proof. Never use the local default as its owner.
     if (!scope.portalVerified && !scope.confirmedDorm && !scope.campusWifi) return;
     try {
-      this.saveConfirmedNetwork({ newOnly: true });
-      this.log('info', '已核实认证入口并自动记住当前校园网。', false);
+      if (this.saveConfirmedNetwork({ newOnly: true, refreshWirelessLabel: true })) {
+        this.log('info', '已核实认证入口并自动记住当前校园网。', false);
+      }
     } catch (error) { this.log('warning', '当前校园网已认证，暂时无法保存网络记录。', false, this.errorDetails(error)); }
   }
 }

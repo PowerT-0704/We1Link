@@ -8,6 +8,7 @@ const ANNOUNCEMENT_AUDIENCES = ['all', 'yibin'];
 const ANNOUNCEMENT_NETWORKS = ['all', 'wired', 'wireless'];
 const ANNOUNCEMENT_LIMIT = 10;
 const PRESENCE_INTERVAL = 120_000;
+const PRESENCE_TTL = 300_000;
 
 const randomId = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
 
@@ -34,4 +35,4 @@ function onlineOrigin(value, { allowLocalHttp = false } = {}) {
   return url.origin;
 }
 
-module.exports = { API_PREFIX, FEEDBACK_CATEGORIES, FEEDBACK_MAX_LENGTH, MAILBOX_TOKEN, ANNOUNCEMENT_AUDIENCES, ANNOUNCEMENT_NETWORKS, ANNOUNCEMENT_LIMIT, PRESENCE_INTERVAL, randomId, boundedText, feedbackDraft, onlineOrigin };
+module.exports = { API_PREFIX, FEEDBACK_CATEGORIES, FEEDBACK_MAX_LENGTH, MAILBOX_TOKEN, ANNOUNCEMENT_AUDIENCES, ANNOUNCEMENT_NETWORKS, ANNOUNCEMENT_LIMIT, PRESENCE_INTERVAL, PRESENCE_TTL, randomId, boundedText, feedbackDraft, onlineOrigin };

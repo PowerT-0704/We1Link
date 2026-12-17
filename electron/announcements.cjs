@@ -6,6 +6,7 @@ const { randomUUID } = require('node:crypto');
 const { randomId } = require('./online-protocol.cjs');
 
 const REFRESH_INTERVAL = 300_000;
+const FOREGROUND_REFRESH_INTERVAL = 20_000;
 const MAX_TIMER = 2_147_483_647;
 
 function validHistory(value, now) {
@@ -78,10 +79,10 @@ class Announcements {
     this.publish();
   }
 
-  relevant() {
+  relevant({ allNetworks = false } = {}) {
     const now = this.now();
     return this.all.filter(item => item.startsAt <= now && item.endsAt > now &&
-      (item.audience === 'all' || this.campus) && (item.network === 'all' || item.network === this.medium));
+      (item.audience === 'all' || this.campus) && (allNetworks || item.network === 'all' || item.network === this.medium));
   }
 
   snapshot() {
@@ -149,9 +150,16 @@ class Announcements {
     this.expiry?.unref?.();
   }
 
+  refreshIfStale() {
+    if (this.request) return this.request;
+    if (this.lastAttempt !== undefined && this.now() - this.lastAttempt < FOREGROUND_REFRESH_INTERVAL) return;
+    return this.refresh();
+  }
+
   refresh() {
     if (this.disposed || this.suspended) return;
     if (this.request) return this.request;
+    this.lastAttempt = this.now();
     this.cancel(this.timer);
     this.request = Promise.resolve().then(this.fetchNotices).then(items => {
       if (this.disposed) return;
@@ -165,7 +173,11 @@ class Announcements {
       if (this.preference && !this.history.baseline) {
         this.history.baseline = true;
         this.history.imported = true;
-        for (const item of this.relevant()) this.history.acknowledged[item.id] = { revision: item.revision, expiresAt: item.endsAt };
+        // Windows may identify the network after the first fetch. A later scope change
+        // should only reveal history, while scheduled notices and proven updates stay new.
+        for (const item of this.relevant({ allNetworks: true })) {
+          if (!this.knownUpdate(item)) this.history.acknowledged[item.id] = { revision: item.revision, expiresAt: item.endsAt };
+        }
         this.saveHistory();
       }
       this.publish();

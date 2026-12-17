@@ -8,7 +8,7 @@ const http = require('node:http');
 const assert = require('node:assert/strict');
 const { _electron: electron } = require('playwright');
 const appPath = path.resolve(__dirname, '../artifacts/preview');
-const output = path.resolve(__dirname, '../artifacts/welcome');
+const output = path.resolve(__dirname, '../artifacts/v1.2.0/welcome');
 const sizes = [[1,1260,850],[1.25,940,650],[1.5,820,580],[2,720,520]];
 
 async function check([scale,width,height]) {
@@ -60,10 +60,20 @@ async function check([scale,width,height]) {
     await page.locator('.privacy-details summary').click();
     await page.getByRole('checkbox').first().check();
     assert.ok(await button('下一步').isDisabled());
-    await page.getByRole('checkbox').last().check();
+    const consent = page.getByRole('checkbox').last();
+    const scope = page.getByRole('combobox',{name:'统计范围'});
+    assert.equal(await scope.inputValue(),'authenticated');
+    await consent.check();
+    const guard = scale === 1.25 || scale === 1.5;
+    if (guard) {
+      await scope.selectOption('guard');
+      assert.equal(await consent.isChecked(),false);
+      assert.ok(await button('下一步').isDisabled());
+      await consent.check();
+    }
     await button('下一步').click();
     await page.locator('#welcome-username').waitFor();
-    assert.equal(await page.locator('html').getAttribute('data-appearance'),'liquid');
+    assert.equal(await page.locator('html').getAttribute('data-appearance'),'neumorphic');
     assert.equal(await page.locator('.recommended').count(),1);
     assert.equal(await page.locator('.recommended').evaluate(e => e.closest('button').dataset.option),'neumorphic');
     await layout();
@@ -74,7 +84,7 @@ async function check([scale,width,height]) {
     await page.locator('#welcome-password').fill('test-only-credential');
     await page.locator('#welcome-interval').fill('3');
     await page.getByRole('radio',{name:'仅有线'}).click();
-    for (const option of ['classic','gradient','neumorphic']) {
+    for (const option of ['gradient','liquid','glass','neumorphic']) {
       await page.locator('[data-option='+option+']').click();
       await page.locator('html[data-appearance='+option+']').waitFor({state:'attached'});
       await layout();
@@ -93,6 +103,7 @@ async function check([scale,width,height]) {
     await page.locator('.connection-banner').waitFor();
     const saved = await page.evaluate(() => window.campus.getSnapshot());
     assert.equal(saved.app.presenceConsent,'accepted');
+    assert.equal(saved.app.presenceScope,guard ? 'guard' : 'authenticated');
     assert.equal(saved.settings.appearance,'neumorphic');
     assert.equal(saved.credentialStatus.storage,'encrypted');
     assert.equal(saved.network.mode,'wired');

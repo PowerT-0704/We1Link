@@ -89,34 +89,3 @@ nav { position:relative; }
 :root[data-reduce=true] .saved-account-face::before { opacity:0!important; }
 
 :root[data-theme=dark] { color-scheme:dark; }
-
-/* Classic owns its green night palette. Other solid themes supply their own. */
-:root:where([data-appearance=classic])[data-theme=dark] {
-  --surface:#1c2c30; --border:#304247; --muted:#a2b6b9; --green:#71d4b0; --green-dark:#83dfbb;
-  --d-ink:#def2ea; --d-sub:#aec2c0; --d-bg:#132125; --d-accent:#243e39; color:var(--d-ink); background:var(--d-bg);
-  :is(.app-shell,.main-shell,main) { background:var(--d-bg); }
-  :is(.sidebar,.titlebar,.card,.modal,.about-card,.response-dialog,.toast,.campus-card,.scheme-author,.community-mailbox article) { color:var(--d-ink); background:var(--surface); border-color:var(--border); }
-  :is(h1,h2,h3,strong,dd,.field-label,.settings-field-label,.account-card h2,.breadcrumb strong,.scheme-author-name,.nav-item,.log-message,.journal-entry li,.community-text,.account-switch-identity,.account-switch-form label,.saved-account-name,.modal h2,.settings-row strong,.section-title h2,.compact-heading h2) { color:var(--d-ink); }
-  :is(p,dt,small,time,.eyebrow,.breadcrumb,.workspace-label,.sidebar-version,.step-label,.page-footer,.system-status,.banner-meta,.scheme-author-email,.campus-fixed span,.form-footnote,.session-footnote,.brand-en,.help-link,.checkbox-label,.community-field-heading,.journal-date,.account-switch-identity span,.connection-banner p,.card p,.overview-entry,.carrier-field span,.settings-card p,.settings-row p,.quick-setting p,.log-row time) { color:var(--d-sub); }
-  :is(.text-button,.session-status,.active,.brand-period,.presence-summary,.overview-entry-icon,.icon-button,.guard-status,.scheme-author-link,.help-link:hover,.log-level.success,.signal-core,.signal-bubble) { color:var(--green); }
-  .connection-banner { background:linear-gradient(105deg,#1f433a,#203638); border-color:#335049; }
-  .connection-banner h2 { color:#e0f5ec; }
-  :is(.signal-core,.signal-bubble,.nav-glider,.nav-item:hover,.nav-item.active,.overview-entry-icon,.sidebar-note,.campus-fixed,.network-mode-picker input:checked+span,.session-notice,.community-reply,.status-badge,.badge,.icon-tile,.guard-status,.log-level,.community-tabs button[aria-pressed=true],.preference-tip,.account-switch-list li,.credential-note,.tiny-orbit,.count-label,.signal-art .orbit-one) { background:var(--d-accent); border-color:#34554d; box-shadow:none; color:var(--green); }
-  :is(.signal-orbit,.note-line,.session-details>div,.quick-setting,.settings-row,.log-row,.overview-entry,.overview-community,.journal-entry,.scheme-author,.card-heading,.announcement-list details,.sidebar-version,.community-footer,.help-step,.log-footer,.response-footer,.account-switch-actions,.account-switch-list li,.titlebar-separator) { border-color:var(--border); }
-  :is(input:not([type=checkbox],[type=radio]),select,textarea,.secondary,.response-body,.response-summary,.network-mode-picker span,.community-tabs,.community-tabs button,.lg-switch,.settings-select,.announcement-list button) { background:var(--d-bg); border-color:#385050; color:var(--d-ink); box-shadow:none; }
-  :is(.lg-switch-thumb,.secondary:hover,.icon-button:hover,.toggle:not(.on)) { background:#42635b; border-color:#59796e; }
-  .lg-switch-label { color:var(--d-ink)!important; }
-  .button.primary, .toggle.on { background:#167956; color:#fff; }
-  :is(.announcement-heading-copy>span,.portal-device-status>span,.saved-account-name) { color:var(--d-ink); }
-  .saved-account-card { --saved-highlight:#93e7b51f; color:var(--d-ink); }
-  .saved-account-face { background:linear-gradient(120deg,#223539,#21433c); border-color:#3d6155; color:var(--d-ink); }
-  :is(.saved-account-emblem,.saved-account-visibility,.saved-account-status,.saved-account-status[data-tone=secure],.button.disconnect-button) { color:var(--green); background:#213c36; border-color:#3e6359; }
-  :is(.button.disconnect-button:hover,.saved-account-visibility:hover) { background:#304e46; }
-  :is(.saved-account-details,.saved-account-profile,.saved-account-label) { color:var(--d-sub); border-color:#42615a; }
-  .saved-account-status[data-tone=warning] { color:#ffcf90; background:#473a24; }
-  :is(.journal-entry,.log-footer) { color:var(--d-sub); background:var(--d-bg); }
-  .community-field-heading>span:last-child { color:var(--d-sub); }
-  .modal-feedback { color:#ffbcaa; }
-  .network-mode-picker input:hover:not(:checked,:disabled)+span { color:var(--green); background:var(--d-accent); }
-  .saved-account-visibility[aria-pressed=true] { border-color:var(--green); }
-}

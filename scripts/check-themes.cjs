@@ -5,10 +5,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const { _electron: electron } = require('playwright');
-const output = path.resolve(__dirname, '../artifacts/themes');
+const pink = process.argv.includes('--pink');
+const output = path.resolve(__dirname, '../artifacts/v1.2.0/', pink ? 'round3/pink' : 'themes');
 const full = process.argv.includes('--full');
 const dialogs = process.argv.includes('--dialogs');
-const styles = { classic:'经典主题', neumorphic:'新拟态', gradient:'现代渐变', liquid:'液态玻璃' };
+const styles = { neumorphic:'新拟态', gradient:'现代渐变', liquid:'液态玻璃', glass:'玻璃拟态' };
 const pages = ['连接概览','网络管理','消息中心','活动日志','开发日志','应用设置'];
 const fields = ['在线设备','所属校园','认证状态','网络类型','运营商','当前账号','认证入口','本机 IPv4','上次检查'];
 const sizes = { 1:[1260,850], 1.25:[940,650], 1.5:[820,580], 2:[720,520] };
@@ -17,9 +18,10 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 // Runs inside Chromium after transitions settle. Ignore the mascot and previews of other themes.
 function paletteLeaks() {
   const gradient = document.documentElement.dataset.appearance === 'gradient';
+  const liquid = document.documentElement.dataset.appearance === 'liquid';
   const leaks = new Set();
   for (const element of document.querySelectorAll('body,body *')) {
-    if (!element.getClientRects().length || element.closest('.window-mini,.dino-wrap,.brand-icon,.river-art')) continue;
+    if (!element.getClientRects().length || element.closest('.window-mini,.dino-wrap,.brand-icon,.river-art,.palette-list label span')) continue;
     for (const pseudo of [null, '::before', '::after']) {
       const css = getComputedStyle(element, pseudo);
       if (css.visibility === 'hidden' || !Number(css.opacity) || (pseudo && css.content === 'none')) continue;
@@ -33,6 +35,11 @@ function paletteLeaks() {
         for (const match of value.matchAll(/(rgba?\(|color\(srgb)\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/g)) {
           const [r,g,b] = match.slice(2).map(x => Number(x) * (match[1].startsWith('color') ? 255 : 1));
           if (g <= b+1 || g <= r+2) continue;
+          // The liquid palette permits a single green on verified status marks.
+          if (liquid && r === 22 && g === 121 && b === 104 && element.closest(
+            '.session-notice.verified>svg,.log-level.success,.log-dot.success,.session-status>span,'+
+            '.system-status.is-online>span,.connected .badge:first-child .status-dot,.guard-tip.active>span'
+          )) continue;
           // River teal is close to cyan. The older green surfaces sit below 168 degrees.
           if (gradient && (g-b) <= (g-r)*0.2) continue;
           leaks.add([element.getAttribute('class') || element.localName, pseudo, field, value].join(' '));
@@ -44,7 +51,7 @@ function paletteLeaks() {
 }
 
 async function check(scale) {
-  const app = await electron.launch({ args:[path.join(__dirname,'preview-window.cjs'), '--force-device-scale-factor=' + scale] });
+  const app = await electron.launch({ args:[path.join(__dirname,'preview-window.cjs'), '--force-device-scale-factor=' + scale, ...(pink ? ['--pink'] : [])] });
   const errors = [];
   const page = await app.firstWindow();
   try {
@@ -62,7 +69,7 @@ async function check(scale) {
     const shot = async name => {
       if (scale !== 1) return;
       await wait(350);
-      if (/^(neumorphic|gradient)-/.test(name)) assert.deepEqual(await page.evaluate(paletteLeaks), [], name);
+      if (/^(neumorphic|gradient|liquid)-/.test(name)) assert.deepEqual(await page.evaluate(paletteLeaks), [], name);
       await page.screenshot({ path:path.join(output, name+'.png') });
     };
     const modeCheck = async (style, key) => {
@@ -97,7 +104,7 @@ async function check(scale) {
     };
     const layout = async title => {
       const overlap = await page.evaluate(() => {
-        const parts = 'main,.overview-grid,.overview-side,.card,nav,.settings-row,.fields,.titlebar,.page-heading,.session-details,.quick-setting,.saved-account-face,.appearance-options,.network-mode-picker,.network-mode-picker label,.signal-console,.stats-strip,dialog[open]';
+        const parts = 'main,.overview-grid,.overview-side,.card,nav,.settings-row,.fields,.titlebar,.page-heading,.session-details,.quick-setting,.saved-account-face,.appearance-options,.network-mode-picker,.network-mode-picker label,.palette-list,.signal-console,.stats-strip,dialog[open]';
         return Array.from(document.querySelectorAll(parts)).filter(e =>
           e.scrollWidth > e.clientWidth+2 && !e.matches('.signal-console')).map(e => [e.className, e.clientWidth, e.scrollWidth]);
       });
@@ -106,9 +113,9 @@ async function check(scale) {
     await page.bringToFront();
     await page.locator('.session-details').waitFor();
     await resize(sizes[scale]);
-    const chosen = process.argv.find(key => key in styles);
+    const chosen = pink ? 'neumorphic' : process.argv.find(key => key in styles);
     for (const [style,label] of Object.entries(styles)) {
-      if (chosen && chosen !== style || !full && !chosen && ['liquid','classic'].includes(style)) continue;
+      if (chosen && chosen !== style || !full && !chosen && style === 'liquid') continue;
       await nav('应用设置');
       assert.deepEqual(await page.locator('.appearance-options .option-label').allTextContents(),Object.values(styles));
       await page.getByRole('radio',{name:label,exact:true}).click();
@@ -119,6 +126,22 @@ async function check(scale) {
         const colors = page.getByLabel('明暗配色');
         if (style !== 'liquid') await colors.selectOption(tone);
         await page.locator('html[data-theme='+tone+']').waitFor();
+        if (pink) {
+          await page.locator('html[data-palette=pink]').waitFor();
+          const action = await page.locator('.toggle.on').first().evaluate(el => getComputedStyle(el).backgroundImage);
+          assert.ok(action.includes('rgb(171, 62, 104)') && action.includes('rgb(146, 52, 93)'),tone+' switch '+action);
+        } else if (scale === 1 && style === 'neumorphic' && tone === 'light') {
+          const tones = { pink:'#ffe7ed', violet:'#ebe9f0', default:'#e8edf3' };
+          assert.deepEqual(await page.locator('.palette-list label').allTextContents(),['雾霾蓝','樱花粉','香芋紫']);
+          for (const [palette,hex] of Object.entries(tones)) {
+            await page.locator('.palette-list label[data-swatch='+palette+']').click();
+            await page.locator('html[data-palette='+palette+']').waitFor();
+            const expected = 'rgb('+hex.slice(1).match(/../g).map(pair => parseInt(pair,16)).join(', ')+')';
+            const surfaces = await page.locator('main,.settings-card').evaluateAll(items => items.map(item => getComputedStyle(item).backgroundColor));
+            assert.ok(surfaces.length > 1 && surfaces.every(value => value === expected),palette+' surfaces '+surfaces);
+          }
+          await page.evaluate(() => window.scrollTo(0,0));
+        }
         await shot(key+'-settings');
         await nav('连接概览');
         await page.getByText('3 台',{exact:true}).first().waitFor();

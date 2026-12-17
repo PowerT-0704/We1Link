@@ -6,7 +6,7 @@ import { Dinosaur, useDinosaur } from './Dinosaur';
 import { intervalText, NetworkModePicker, parseGuardInterval } from './NetworkModePicker';
 import { authorEmail } from './OverviewSchemeCard';
 import { CarrierPicker, useColors } from './YibinUi';
-import type { Appearance, Snapshot } from './types';
+import type { Appearance, PresenceScope, Snapshot } from './types';
 import guardInterval from '../electron/guard-interval.json';
 import { author } from '../package.json';
 
@@ -32,7 +32,8 @@ export function PrivacyDetails() {
     <summary>查看完整隐私说明 <ChevronDown size={14} /></summary>
     <div>
       <p><strong>校园网认证</strong>　账号和密码用于学校认证。学号保存在本机，保存密码时使用系统加密。校方门户使用 HTTP，请确认已接入可信校园网。学校返回的姓名、在线设备等信息用于本地展示，不会自动上传给开发者</p>
-      <p><strong>在线守护统计</strong>　守护已记住的校园网时，约每两分钟向 w3f7.cn 发送一次随机安装标识，按安装去重。标识保存在本机。服务器可见请求 IP，用于限流。最后一次上报约五分钟后不再计入在线人数，人数汇总保留约三十天</p>
+      <p><strong>在线统计</strong>　已核实登录的校园 Wi-Fi 和有线网络共用统计。选择「登录期间」后，即使守护暂停或关闭也会上报。选择「仅守护时」只在登录且守护运行时上报。移除网络记录后停止上报</p>
+      <p><strong>数据与期限</strong>　约每两分钟向 w3f7.cn 发送一次保存在本机的随机安装标识，按安装去重。服务器可见请求 IP，用于限流。最后一次上报五分钟后记录过期，汇总保留约三十天</p>
       <p><strong>管理选择</strong>　在「应用设置 → 隐私与统计」中关闭参与可立即停止上报，不影响校园网认证。读取公告和在线人数仍需访问服务。修改或清除本机凭据可前往「网络管理」</p>
       <p><strong>留言与回复</strong>　主动发送留言时，开发者服务会收到类别、正文、应用版本和请求标识。请勿填写密码或其他敏感信息。查看回复使用本机加密保存的留言凭据</p>
       <p>开发者 {author} · 如需查询或删除留言，请联系 {authorEmail}</p>
@@ -47,6 +48,7 @@ function Welcome({ initial, onDone }: { initial: Snapshot; onDone: () => void })
   const [read, setRead] = useState(false);
   const [participate, setParticipate] = useState(false);
   const withdrawn = initial.app.presenceConsent === 'withdrawn';
+  const [presenceScope, setPresenceScope] = useState<PresenceScope>(initial.app.presenceConsent === 'pending' ? 'authenticated' : initial.app.presenceScope);
   const [appearance, setAppearance] = useState(initial.settings.appearance);
   const [mode, setMode] = useState(initial.network?.mode ?? 'auto');
   const [interval, setIntervalText] = useState(String(initial.settings.reconnectIntervalSeconds));
@@ -92,7 +94,7 @@ function Welcome({ initial, onDone }: { initial: Snapshot; onDone: () => void })
     setBusy(true);
     setError('');
     try {
-      await api.completeOnboarding({ privacyAcknowledged: true, participate, username: username.trim(), password,
+      await api.completeOnboarding({ privacyAcknowledged: true, participate, presenceScope, username: username.trim(), password,
         rememberPassword: !sessionOnly, networkMode: mode, appearance, reconnectIntervalSeconds: seconds });
       setPassword('');
       onDone();
@@ -127,12 +129,21 @@ function Welcome({ initial, onDone }: { initial: Snapshot; onDone: () => void })
         {!setup ? <div className="welcome-intro welcome-page">
           <div className="privacy-line"><KeyRound/><div><h2>本地管理</h2><p>校园网账号保存在本机，密码通过系统加密保存</p></div></div>
           <div className="privacy-line"><ShieldCheck/><div><h2>隐私保护</h2><p>在线统计不收集你的学号、密码、姓名或浏览记录</p></div></div>
-          <div className="privacy-line"><Radio/><div><h2>在线守护统计</h2><p>守护期间约每两分钟发送随机安装标识，用于设备去重。可在设置中随时停止参与</p></div></div>
+          <div className="privacy-line"><Radio/><div><h2>在线统计{initial.app.presenceConsent === 'pending' && (
+            <select className="welcome-scope" aria-label="统计范围" value={presenceScope} onChange={event => {
+              setPresenceScope(event.target.value as PresenceScope);
+              setParticipate(false);
+            }}>
+              <option value="authenticated">登录期间</option><option value="guard">仅守护时</option>
+            </select>
+          )}</h2><p>{withdrawn ? '已停止上报，仍可查看在线人数' : presenceScope === 'authenticated'
+            ? '登录校园网期间约每两分钟发送随机安装标识，关闭或暂停守护后仍会发送。可在设置中退出'
+            : '登录且守护运行时，约每两分钟发送随机安装标识。可在设置中退出'}</p></div></div>
           <PrivacyDetails />
           <div className="welcome-checks">
             <label><input type="checkbox" checked={read} onChange={event => setRead(event.target.checked)} />我已阅读并了解《隐私说明》</label>
             {withdrawn ? <p>你已停止参与在线统计，原有选择将继续生效</p> :
-              <label><input type="checkbox" checked={participate} onChange={event => setParticipate(event.target.checked)} />我同意参与微连在线守护统计</label>}
+              <label><input type="checkbox" checked={participate} onChange={event => setParticipate(event.target.checked)} />我同意在{presenceScope === 'authenticated' ? '校园网登录期间' : '登录且守护运行时'}参与在线统计</label>}
           </div>
         </div> : <div className="welcome-setup welcome-page">
           <section>

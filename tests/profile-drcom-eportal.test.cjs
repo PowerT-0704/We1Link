@@ -112,7 +112,7 @@ test('a removed built-in falls back safely while its imported copy still restore
   const service = create();
   service.saveSettings({ profileId: builtinProfile.id, reconnectIntervalSeconds: 25 });
   assert.deepEqual(service.settings.parameters, { operator: '1' });
-  service.setAppearance('classic');
+  service.setAppearance('liquid');
   const portable = exportProfileJson(jdztcProfile);
   const copy = parseProfile(portable);
   service.importProfile(portable);
@@ -131,7 +131,7 @@ test('a removed built-in falls back safely while its imported copy still restore
   assert.deepEqual(snapshot.settings.parameters, {});
   assert.equal(snapshot.settings.autoConnect, false);
   assert.equal(snapshot.hasPassword, false);
-  assert.equal(snapshot.settings.appearance, 'classic');
+  assert.equal(snapshot.settings.appearance, 'liquid');
   assert.equal(snapshot.settings.reconnectIntervalSeconds, 25);
   assert.equal(snapshot.profiles.some(profile => profile.id === jdztcProfile.id), false);
   assert.equal(snapshot.profiles.find(profile => profile.id === copy.id).builtin, false);

@@ -70,6 +70,12 @@ contextBridge.exposeInMainWorld('campus', Object.freeze({
     ipcRenderer.on('campus:online-foreground', listener);
     return () => ipcRenderer.removeListener('campus:online-foreground', listener);
   },
+  onOnlinePresence(callback) {
+    if (typeof callback !== 'function') throw new TypeError('callback 必须为函数');
+    const listener = (_event, value) => callback(value);
+    ipcRenderer.on('campus:online-presence', listener);
+    return () => ipcRenderer.removeListener('campus:online-presence', listener);
+  },
   onAnnouncements(callback) {
     if (typeof callback !== 'function') throw new TypeError('callback 必须为函数');
     const listener = (_event, state) => callback(state);

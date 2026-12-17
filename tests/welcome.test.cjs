@@ -41,7 +41,7 @@ test('fresh users cannot bypass privacy, participation, credentials or interval 
   const service = fixture(t).start();
   assert.equal(service.snapshot().app.needsOnboarding, true);
   assert.equal(service.presenceConsent, 'pending');
-  for (const bad of [{ privacyAcknowledged:false },{ participate:false },{ skip:true },{ username:'' },
+  for (const bad of [{ privacyAcknowledged:false },{ participate:false },{ presenceScope:'all' },{ skip:true },{ username:'' },
     { username:'01234@cu@ct' },{ password:'' },{ reconnectIntervalSeconds:2 },{ networkMode:'other' }]) {
     assert.throws(() => service.finishWelcome({ ...input, ...bad }));
     assert.equal(fs.existsSync(service.file), false);
@@ -55,22 +55,58 @@ test('one write commits the encrypted account, statistics choice and selected op
   const service = start();
   const persist = service.persist.bind(service);
   service.persist = () => { throw new Error('write failed'); };
-  assert.throws(() => service.finishWelcome(input), /write failed/);
+  const accepted = { ...input, presenceScope: 'authenticated' };
+  assert.throws(() => service.finishWelcome(accepted), /write failed/);
   assert.equal(service.settings.username, '');
   assert.equal(service.presenceConsent, 'pending');
+  assert.equal(service.presenceScope, 'guard');
   assert.equal(service.appInfo.needsOnboarding, true);
   service.persist = persist;
-  service.finishWelcome(input);
+  service.finishWelcome(accepted);
   assert.equal(fs.readFileSync(service.file,'utf8').includes(input.password), false);
   assert.throws(() => service.finishWelcome(input));
   const saved = start().snapshot();
   assert.equal(saved.app.needsOnboarding, false);
   assert.equal(saved.app.presenceConsent, 'accepted');
+  assert.equal(saved.app.presenceScope, 'authenticated');
   assert.equal(saved.settings.username, input.username);
   assert.equal(saved.settings.reconnectIntervalSeconds, 3);
   assert.equal(saved.network.mode, 'wireless');
   assert.equal(saved.settings.appearance, 'neumorphic');
   assert.equal(saved.credentialStatus.storage, 'encrypted');
+});
+
+test('legacy opt-in never expands silently, an explicit scope change is atomic and withdrawal survives re-onboarding', t => {
+  const { start } = fixture(t);
+  const service = start();
+  service.finishWelcome(input);
+  const state = JSON.parse(fs.readFileSync(service.file, 'utf8'));
+  delete state.presenceScope;
+  fs.writeFileSync(service.file, JSON.stringify(state));
+  const old = start();
+  assert.equal(old.presenceConsent, 'accepted');
+  assert.equal(old.presenceScope, 'guard');
+  assert.throws(() => old.setPresenceChoice(true, 'invalid'));
+  const persist = old.persist;
+  old.persist = () => { throw Error('disk unavailable'); };
+  assert.throws(() => old.setPresenceChoice(true, 'authenticated'), /disk unavailable/);
+  assert.equal(old.presenceScope, 'guard');
+  assert.equal(start().presenceScope, 'guard');
+  old.persist = persist;
+  old.setPresenceChoice(true, 'authenticated');
+  assert.equal(start().presenceScope, 'authenticated');
+  old.setPresenceChoice(false);
+  old.commit({ credential:null, savedAccounts:[], memoryCredential:null, settings:{ ...old.settings, username:'', rememberPassword:false } });
+  const next = start(true);
+  assert.equal(next.presenceConsent, 'withdrawn');
+  assert.throws(() => next.finishWelcome({ ...input, presenceScope: 'authenticated' }));
+  next.finishWelcome({ ...input, presenceScope:'authenticated', participate:false });
+  const restored = start(true);
+  assert.equal(restored.presenceConsent, 'withdrawn');
+  assert.equal(restored.presenceScope, 'authenticated');
+  restored.setPresenceChoice(false, 'guard');
+  assert.equal(start(true).presenceScope, 'guard');
+  assert.equal(start(true).presenceConsent, 'withdrawn');
 });
 
 test('withdrawal survives account deletion and prevents re-enabling statistics through onboarding', t => {
@@ -132,6 +168,8 @@ test('participation only starts during active guard and cancellation stops an ou
   online.applyParticipation(true);
   assert.equal(online.timer, null);
   online.updateGuard({ connection:{monitoring:true}, network:{state:'remembered'} });
+  assert.equal(online.timer, null);
+  online.updateGuard({ portalSessionId:1, connection:{status:'connected',monitoring:true}, network:{state:'remembered',trusted:true} });
   assert.equal(online.timer, 42);
   online.applyParticipation(false);
   assert.equal(online.timer, null);

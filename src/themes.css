@@ -1,5 +1,6 @@
-/* Shared semantic colours for the two opaque surfaces. Keep legacy selectors isolated. */
-:root:is([data-appearance=neumorphic],[data-appearance=gradient]) {
+/* Every appearance maps the original controls onto its own semantic palette.
+   Liquid keeps its transparent frame and original overview proportions. */
+:root[data-appearance] {
   --green:var(--accent); --green-dark:var(--accent); --muted:var(--sub);
   --border:color-mix(in srgb, var(--ink) 14%,var(--surface));
   --tint:color-mix(in srgb, var(--accent) 8%,var(--surface));
@@ -11,7 +12,7 @@
   :is(.titlebar,.sidebar,.card,.modal,.campus-card,.response-dialog,.toast,.about-card,.community-mailbox article) {
     background:var(--surface); color:var(--ink); border-color:var(--border);
   }
-  :is(.card,.campus-card,.modal,.response-dialog,.toast) { border-radius:17px; box-shadow:var(--panel-shadow); }
+  &:not([data-appearance=liquid]) :is(.card,.campus-card,.modal,.response-dialog,.toast) { border-radius:17px; box-shadow:var(--panel-shadow); }
   :is(.brand strong,h1,h2,h3,dt,dd,.compact-heading h2,.settings-row strong,.section-title h2,.field-label,.quick-setting strong,
       .saved-account-name,.modal h2,.account-card h2,.breadcrumb strong,.log-message,.journal-entry li,.community-text,.account-switch-identity,.settings-field-label,.account-switch-form label,.overview-entry strong) { color:var(--ink); }
   :is(p,small,time,.sidebar-version,.workspace-label,.nav-item,.help-link,.brand-en,.eyebrow,.page-heading p,.page-footer,
@@ -37,8 +38,9 @@
   :is(.log-footer,.journal-entry,.scheme-author,.response-body,.response-request,.response-summary,.community-tabs,.community-mailbox article,.announcement-list details,.account-switch-actions) { background:var(--base); color:var(--ink); }
   .scheme-outline rect { stroke:var(--accent); }
   :is(input:not([type=checkbox],[type=radio]),select,textarea,.button.secondary,.button.disconnect-button,.settings-select,.icon-button:hover,.log-toolbar select) {
-    background:var(--surface); color:var(--ink); border-color:var(--border); border-radius:10px;
+    background:var(--surface); color:var(--ink); border-color:var(--border);
   }
+  &:not([data-appearance=liquid]) :is(input:not([type=checkbox],[type=radio]),select,textarea,.button.secondary,.button.disconnect-button,.settings-select,.icon-button:hover,.log-toolbar select) { border-radius:10px; }
   input::placeholder,textarea::placeholder { color:var(--sub); opacity:.92; }
   input,textarea,select { accent-color:var(--accent); }
   :is(button,input,textarea,select,summary):focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
@@ -58,13 +60,6 @@
   .button.primary:hover { filter:brightness(1.06); }
   .button.primary:disabled { filter:none; }
   .toggle span { background:white; box-shadow:0 1px 3px #172a471a; }
-  .connection-banner { isolation:isolate; border-radius:19px; }
-  .banner-meta { flex-wrap:wrap; }
-  .banner-content { overflow-wrap:anywhere; }
-  .card,.settings-row>div,.quick-setting>div,.session-details dd,.session-details dt,.account-card,.overview-side { min-width:0; }
-  .session-details dd,.community-text,.response-metadata dd { overflow-wrap:anywhere; }
-  .overview-side .quick-card { flex:0 0 auto; }
-  .overview-scheme { --scheme-radius:17px; }
   .sidebar-note .tiny-orbit { width:fit-content; background:transparent; box-shadow:none; }
   .sidebar-version span,.help-link svg,.page-footer span,.overview-scheme>p { color:var(--sub); }
   .session-status>span,.log-row .log-dot,.quick-card .guard-tip>span { background:var(--accent); }
@@ -76,6 +71,15 @@
   .overview-scheme .scheme-author { background:transparent; }
   .session-details .portal-device-status>span { color:var(--ink); }
   .appearance-options button { color:var(--ink); }
+}
+:root:is([data-appearance=neumorphic],[data-appearance=gradient],[data-appearance=glass]) {
+  .connection-banner { isolation:isolate; border-radius:19px; }
+  .banner-meta { flex-wrap:wrap; }
+  .banner-content { overflow-wrap:anywhere; }
+  .card,.settings-row>div,.quick-setting>div,.session-details dd,.session-details dt,.account-card,.overview-side { min-width:0; }
+  .session-details dd,.community-text,.response-metadata dd { overflow-wrap:anywhere; }
+  .overview-side .quick-card { flex:0 0 auto; }
+  .overview-scheme { --scheme-radius:17px; }
   @media (min-width:1000px) {
     .overview-grid { grid-template-columns:minmax(0,1.58fr) minmax(295px,1fr); gap:24px; }
     .overview-side { gap:22px; }
@@ -88,7 +92,7 @@
 }
 
 /* Fixed daylight colours in legacy controls need the active text and surface pair. */
-:root:is([data-theme=dark],[data-appearance=neumorphic],[data-appearance=gradient]) {
+:root[data-appearance] {
   :is(.announcement-heading-copy,.announcement-heading-copy strong,.announcement-heading-copy>span,
       .overview-entry,.feedback-heading-label,.account-switch-identity strong,.help-step strong,
       .scheme-author-name strong,.journal-entry-head strong,.loading-screen h2) { color:var(--d-ink); }

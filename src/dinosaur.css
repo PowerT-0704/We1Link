@@ -2,7 +2,7 @@
 .mascot-spot { position:absolute; bottom:7px; right:207px; width:99px; z-index:2; }
 .signal-console .mascot-spot { right:calc(50% + 43px); bottom:10px; width:95px; }
 [data-appearance=gradient] .mascot-spot { right:230px; width:112px; }
-:root[data-appearance=neumorphic] .dino { --spines:#a7c7ff; --wave:#6891d9; }
+:root[data-appearance=neumorphic] .dino { --spines:color-mix(in srgb,var(--blue) 48%,white); --wave:var(--blue); }
 .dino-wrap {
   display:block; position:relative; line-height:0; padding:0; margin:0; background:transparent;
   border:0; border-radius:40%; user-select:none; transform-origin:50% 95%;
@@ -48,9 +48,9 @@ button.dino-wrap { cursor:pointer; }
   [data-animate=true] {
     &[data-scene=welcome] .dino-jump { animation:dino-arrive .65s cubic-bezier(.2,.8,.23,1.22); }
     &[data-scene=welcome] .dino-paw,&[data-gesture=wave] .dino-paw { animation:dino-wave 1s ease; }
-    &[data-scene=success] .dino-jump { animation:dino-jump .86s ease; }
-    &[data-scene=restored] .dino-head { animation:dino-nod .94s ease; }
-    .dino-star { animation:dino-spark 1.2s ease both; }
+    &[data-scene=success] .dino-jump { animation:dino-jump 650ms ease; }
+    &[data-scene=restored] .dino-head { animation:dino-nod 650ms ease; }
+    .dino-star { animation:dino-spark 650ms ease both; }
     &[data-scene=waiting] .dino-head { animation:dino-peek 2s ease 2; }
     &[data-scene=checking] .dino-head { animation:dino-look .5s ease; }
     &[data-scene=connecting] .dino-wifi path { animation:dino-light 1.5s ease-in-out infinite; }
@@ -65,7 +65,8 @@ button.dino-wrap { cursor:pointer; }
   .connection-banner:has([data-animate=true][data-scene=recovering]) .orbit-two { border-style:dashed; animation:dino-scan 7s linear infinite; }
 }
 :root[data-activity=hidden] *, :root[data-activity=hidden] *::before, :root[data-activity=hidden] *::after { animation-play-state:paused!important; }
-:root[data-activity=blur] :is(.signal-art *,.scheme-outline rect) { animation-play-state:paused!important; }
+:root[data-activity=blur] :is(.signal-art *,.scheme-outline rect,.dino-wrap *,.spin,.pulse),
+:root[data-interacting] :is(.scheme-outline rect,.dino-wrap *,.signal-art *) { animation-play-state:paused!important; }
 @keyframes brand-blink { 0%,64%,65.5%,100% {opacity:0} 64.5%,65% {opacity:1} }
 @keyframes brand-spark { 0%,83%,100% {opacity:0} 90% {opacity:1} }
 @keyframes dino-blink { 0%,42%,45%,100% {transform:scaleY(1)} 43.5% {transform:scaleY(.09)} }

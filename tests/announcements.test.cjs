@@ -97,3 +97,24 @@ test('migration, scope and expiry remain effective when the app resumes and nati
   f.setNow(specific.endsAt);
   assert.equal(service.snapshot().pending, null);
 });
+
+test('foreground changes coalesce with startup and never postpone the five-minute background check', async t => {
+  const f = fixture(t);
+  const service = f.make();
+  const startup = service.refresh();
+  assert.equal(service.refreshIfStale(), startup);
+  await startup;
+  const [timer] = f.timers.keys();
+  for (let i = 0; i < 30; i++) await service.refreshIfStale();
+  f.setNow(20_999);
+  await service.refreshIfStale();
+  assert.equal(f.fetches(), 1);
+  assert.ok(f.timers.has(timer));
+  f.setNow(21_000);
+  await service.refreshIfStale();
+  assert.equal(f.fetches(), 2);
+  service.suspend();
+  await service.resume();
+  assert.equal(f.fetches(), 3);
+  assert.equal(f.timers.size, 1);
+});

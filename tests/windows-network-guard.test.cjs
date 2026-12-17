@@ -68,9 +68,9 @@ test('first-run preferences can be saved without credentials and restore on rest
   assert.throws(() => service.completeOnboarding({ skip: true, networkMode: 'invalid', reconnectIntervalSeconds: 3 }), /接入模式/);
   assert.throws(() => service.completeOnboarding({ skip: true, networkMode: 'wireless', reconnectIntervalSeconds: 2 }), /检测间隔/);
   assert.throws(() => service.completeOnboarding({ skip: true, appearance: 'invalid' }), /界面外观/);
-  assert.equal(service.settings.appearance, 'liquid');
-  const saved = service.completeOnboarding({ skip: true, networkMode: 'wireless', reconnectIntervalSeconds: 3, appearance: 'classic' });
-  assert.equal(saved.settings.appearance, 'classic');
+  assert.equal(service.settings.appearance, 'neumorphic');
+  const saved = service.completeOnboarding({ skip: true, networkMode: 'wireless', reconnectIntervalSeconds: 3, appearance: 'glass' });
+  assert.equal(saved.settings.appearance, 'glass');
   assert.equal(saved.network.mode, 'wireless');
   assert.equal(saved.settings.reconnectIntervalSeconds, 3);
   assert.equal(saved.app.firstRun, false);
@@ -78,7 +78,7 @@ test('first-run preferences can be saved without credentials and restore on rest
   const restored = f.create();
   assert.equal(restored.snapshot().network.mode, 'wireless');
   assert.equal(restored.settings.reconnectIntervalSeconds, 3);
-  assert.equal(restored.settings.appearance, 'classic');
+  assert.equal(restored.settings.appearance, 'glass');
 });
 
 test('foreground rechecks a remembered network after DHCP without resuming a paused guard', async t => {

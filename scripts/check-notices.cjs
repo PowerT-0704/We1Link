@@ -4,9 +4,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const { _electron: electron } = require('playwright');
-const target = path.resolve(__dirname, '../artifacts/notices');
+const target = path.resolve(__dirname, '../artifacts/v1.2.0/notices');
 const sizes = [[1,1260,850],[1.25,940,650],[1.5,820,580],[2,720,520]];
-const options = ['classic','neumorphic','gradient','liquid'];
+const options = ['neumorphic','gradient','liquid','glass'];
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function check([scale,width,height]) {
@@ -56,7 +56,7 @@ async function check([scale,width,height]) {
         await page.evaluate(async ({style,tone}) => {
           await window.campus.setAppearance(style);
           const { preferences } = await window.campus.getSnapshot();
-          await window.campus.savePreferences({...preferences,theme:tone,neumorphicTheme:tone,gradientTheme:tone});
+          await window.campus.savePreferences({...preferences,theme:tone,neumorphicTheme:tone,gradientTheme:tone,glassTheme:tone});
         },{style,tone});
         await page.locator('html[data-appearance='+style+'][data-theme='+tone+']').waitFor({state:'attached'});
         await wait(270);

@@ -52,11 +52,12 @@ export function useSchool() {
 }
 
 export function colorKey(appearance: Appearance) {
-  return appearance === 'gradient' ? 'gradientTheme' : appearance === 'neumorphic' ? 'neumorphicTheme' : 'theme';
+  return appearance === 'liquid' ? 'theme' : `${appearance}Theme` as const;
 }
 
 export function useColors(snapshot: Snapshot | null) {
-  const appearance = snapshot?.settings.appearance ?? 'liquid';
+  const appearance = snapshot?.settings.appearance ?? 'neumorphic';
+  const palette = appearance === 'liquid' ? 'default' : snapshot?.preferences[`${appearance}Palette`] ?? 'default';
   const theme = snapshot?.preferences[colorKey(appearance)] ?? 'light';
   const reduce = snapshot?.preferences.reducedMotion ?? false;
   useLayoutEffect(() => {
@@ -65,6 +66,7 @@ export function useColors(snapshot: Snapshot | null) {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const update = () => {
       root.dataset.appearance = appearance;
+      root.dataset.palette = palette;
       root.dataset.theme = appearance === 'liquid' ? 'light' : theme === 'system' ? (colors.matches ? 'dark' : 'light') : theme;
       root.dataset.reduce = String(reduce || motion.matches);
     };
@@ -75,5 +77,5 @@ export function useColors(snapshot: Snapshot | null) {
       colors.removeEventListener('change', update);
       motion.removeEventListener('change', update);
     };
-  }, [appearance, theme, reduce]);
+  }, [appearance, palette, theme, reduce]);
 }

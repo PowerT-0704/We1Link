@@ -1,0 +1,144 @@
+/* Each family has separate pigments for type, opaque controls and translucent scenery. */
+:root[data-palette=default],[data-swatch=default] {
+  --pigment:#446ec8; --deep:#284a99; --night:#abcaff; --pastel:#a2ccff; --pearl:#c4a9ff;
+  --paper:#e8edf3; --carbon:#182a4d; --coal:#191e31;
+}
+:root[data-palette=pink],[data-swatch=pink] {
+  --pigment:#ba4977; --deep:#902e5c; --night:#ffb5d3; --pastel:#ffb6a3; --pearl:#eb85b5;
+  --paper:#f9ebf0; --carbon:#452335; --coal:#2d1b2a;
+}
+:root[data-palette=violet],[data-swatch=violet] {
+  --pigment:#7857bb; --deep:#5e399d; --night:#d2baff; --pastel:#c4a3fb; --pearl:#8a9dff;
+  --paper:#eeebf8; --carbon:#342750; --coal:#221e35;
+}
+:root[data-palette=mint],[data-swatch=mint] {
+  --pigment:#267b71; --deep:#135d56; --night:#98e2d4; --pastel:#8adbb9; --pearl:#65b7d6;
+  --paper:#e4efeb; --carbon:#213d39; --coal:#162b2b;
+}
+:root[data-palette=apricot],[data-swatch=apricot] {
+  --pigment:#ad5732; --deep:#8d4024; --night:#ffc59d; --pastel:#ffc887; --pearl:#f68878;
+  --paper:#f8eee3; --carbon:#482c25; --coal:#312321;
+}
+:root:is([data-appearance=neumorphic],[data-appearance=gradient]):not([data-palette=default]),
+:root[data-appearance=glass] {
+  --ink:var(--carbon); --sub:color-mix(in srgb,var(--carbon) 80%,#868a98); --accent:var(--deep);
+  --action:linear-gradient(125deg,var(--pigment),var(--deep));
+  --base:color-mix(in srgb,var(--paper) 47%,white); --surface:#fff;
+  --emblem:var(--deep); --blue:var(--pigment);
+  &[data-theme=dark] {
+    --base:color-mix(in srgb,var(--coal) 76%,#030715); --surface:var(--coal);
+    --ink:color-mix(in srgb,var(--night) 14%,white); --sub:color-mix(in srgb,var(--night) 42%,#ccd3e4);
+    --accent:var(--night); --blue:var(--night);
+  }
+  .dino { --spines:var(--pastel); --wave:var(--accent); }
+  .toggle span { background:linear-gradient(130deg,#fff,var(--paper)); }
+}
+/* Keep the soft-surface palettes local to this appearance and its swatches. */
+:root[data-appearance=neumorphic][data-palette=pink],[data-option=neumorphic][data-swatch=pink],
+:root[data-appearance=neumorphic] .palette-list [data-swatch=pink] {
+  --paper:#ffe7ed; --pigment:#ab3e68; --deep:#92345d; --carbon:#442e3b;
+  --coal:#2a2431; --night:#ffb6cc; --pastel:#ffd1dc; --pearl:#ed96ae;
+}
+:root[data-appearance=neumorphic][data-palette=violet],[data-option=neumorphic][data-swatch=violet],
+:root[data-appearance=neumorphic] .palette-list [data-swatch=violet] {
+  --paper:#ebe9f0; --pigment:#74638e; --deep:#59467d; --carbon:#343143;
+  --coal:#2a2834; --night:#cbc0e2; --pastel:#cdc3df; --pearl:#8b7aa9;
+}
+:root[data-appearance=neumorphic]:not([data-palette=default]) {
+  --base:var(--paper); --surface:var(--base);
+  --shade:color-mix(in srgb,var(--paper) 81%,var(--carbon));
+  --shine:color-mix(in srgb,var(--paper) 8%,white);
+  --action:linear-gradient(145deg,var(--pigment),var(--deep));
+  &[data-theme=dark] {
+    --base:var(--coal); --surface:color-mix(in srgb,var(--coal) 93%,var(--night));
+    --shade:color-mix(in srgb,var(--coal) 58%,black); --shine:color-mix(in srgb,var(--coal) 84%,var(--night));
+  }
+  .toggle.on,.button.primary:active {
+    box-shadow:inset 2px 3px 6px color-mix(in srgb,var(--coal) 48%,transparent),inset -2px -2px 3px #ffffff37;
+  }
+  .toggle span { box-shadow:1px 2px 4px color-mix(in srgb,var(--coal) 28%,transparent); }
+  .modal,.response-dialog { box-shadow:0 15px 60px color-mix(in srgb,var(--coal) 26%,transparent),inset 1px 1px 3px var(--light); }
+}
+:root[data-appearance=neumorphic][data-palette=pink] {
+  --sub:#6f4658; --signal-glow:color-mix(in srgb,var(--pastel) 45%,transparent);
+  &[data-theme=dark] {
+    --ink:#ffedf4; --sub:#d6becd; --action:linear-gradient(145deg,var(--pigment),var(--deep));
+    --signal-glow:color-mix(in srgb,var(--night) 12%,transparent);
+  }
+  .signal-console .signal-core {
+    background:radial-gradient(ellipse at 80% 88%,var(--signal-glow),transparent 70%),var(--surface);
+  }
+}
+:root[data-appearance=gradient]:not([data-palette=default]) {
+  --river:var(--pastel); --sky:var(--pearl); --foam:var(--pastel); --wash:var(--base);
+  --flow-from:var(--pastel); --flow-to:var(--pigment);
+  --action:linear-gradient(118deg,var(--pigment),color-mix(in srgb,var(--deep) 80%,#6556ae));
+  &[data-theme=dark] {
+    --river:color-mix(in srgb,var(--pastel) 32%,var(--coal));
+    --sky:color-mix(in srgb,var(--pearl) 41%,var(--coal));
+    --wash:color-mix(in srgb,var(--coal) 94%,var(--night));
+  }
+}
+:root[data-appearance=neumorphic] .palette-list [data-swatch=default] { --pastel:#aacbfa; --pearl:#6086cc; }
+:root[data-appearance=gradient] .palette-list [data-swatch=default] { --pastel:#27b7ac; --pearl:#648df5; }
+:root[data-appearance=glass][data-palette=mint], [data-option=glass][data-swatch=mint],
+:root[data-appearance=glass] .palette-list [data-swatch=mint] {
+  --pigment:#1977aa; --deep:#165783; --night:#99ddff; --pastel:#80dfed; --pearl:#84b0ff;
+  --paper:#e1f2fa; --carbon:#163550; --coal:#162737;
+}
+
+.palette-row { gap:14px; }
+.palette-row p button { font-size:inherit; color:var(--green-dark); }
+.palette-row p button:disabled { opacity:.72; }
+.palette-list { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(58px,1fr); gap:6px; }
+.palette-list label {
+  position:relative; padding:7px 6px; display:grid; justify-items:center; gap:6px; border-radius:11px;
+  cursor:pointer; color:var(--sub); font-size:11px; white-space:nowrap;
+}
+.palette-list label:has(:checked) { background:var(--tint); color:var(--accent); font-weight:600; }
+.palette-list label:has(:focus-visible) { outline:2px solid var(--accent); outline-offset:2px; }
+.palette-list input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+.palette-list label span {
+  display:grid; place-items:center; width:28px; height:28px; border-radius:50%; color:white;
+  background:linear-gradient(135deg,var(--pastel),var(--pearl)); border:2px solid var(--surface);
+  box-shadow:0 1px 4px #1b294824, inset 0 1px 2px #ffffff72;
+}
+.palette-list label:has(:checked) span { outline:1.5px solid var(--accent); outline-offset:1px; }
+.palette-list svg { background:var(--deep); border-radius:50%; padding:2px; }
+.palette-list label:hover span { outline:1px solid var(--accent); outline-offset:2px; }
+
+[data-option=neumorphic]:not([data-swatch=default]) .window-mini {
+  --stripe:var(--pigment); --base:var(--paper); --shade:color-mix(in srgb,var(--base) 81%,var(--carbon));
+  --shine:color-mix(in srgb,var(--paper) 8%,white);
+}
+[data-option=neumorphic]:not([data-swatch=default])[data-tone=dark] .window-mini {
+  --base:var(--coal); --stripe:var(--night); --panel:color-mix(in srgb,var(--coal) 93%,var(--night));
+  --shade:color-mix(in srgb,var(--coal) 58%,black); --shine:color-mix(in srgb,var(--coal) 84%,var(--night));
+}
+/* The picker can display this preview from any of the four appearances. */
+:root[data-appearance=neumorphic][data-palette=pink],
+[data-option=neumorphic][data-swatch=pink] .window-mini {
+  --shade:#e4bfca; --shine:#fffafc;
+}
+:root[data-appearance=neumorphic][data-palette=pink][data-theme=dark],
+[data-option=neumorphic][data-swatch=pink][data-tone=dark] .window-mini {
+  --surface:#352d3c; --panel:var(--surface); --shade:#19151f; --shine:#493a50;
+}
+[data-option=gradient]:not([data-swatch=default]) .window-mini {
+  --stripe:var(--pigment); --hero:linear-gradient(115deg,var(--pastel),var(--pearl));
+}
+[data-option=gradient]:not([data-swatch=default])[data-tone=dark] .window-mini {
+  --stripe:var(--night); --base:var(--coal); --hero:linear-gradient(115deg,var(--deep),var(--pigment));
+}
+[data-option=glass] .window-mini {
+  --stripe:var(--deep); --panel:#ffffff56; --hero:linear-gradient(120deg,#ffffff68,#ffffff1c);
+  background:radial-gradient(circle at 85% 20%,#fff9e6,transparent 27%),linear-gradient(140deg,var(--pastel),var(--paper) 42%,var(--pearl));
+}
+[data-option=glass][data-tone=dark] .window-mini {
+  --panel:#ffffff18; --stripe:#f7d594; --hero:#ffffff1c;
+  background:radial-gradient(ellipse at 80% 8%,#e4b86338,transparent 40%),linear-gradient(140deg,var(--deep),#0b1322 46%,var(--coal));
+}
+[data-option=glass] :is(.mini-side,.mini-hero,.mini-body i) { border:1px solid #ffffff9c; border-radius:8px; }
+[data-option=glass] .mini-side { margin:4px 0 4px 4px; }
+@media(max-width:900px) { .palette-list { gap:3px; flex:1 1 100%; } }
+@media(forced-colors:active) { .palette-list label:has(:checked) { outline:2px solid Highlight; } }

@@ -5,7 +5,7 @@ const os = require('node:os');
 const assert = require('node:assert/strict');
 const { _electron: electron } = require('playwright');
 const root = path.resolve(__dirname, '..');
-const target = path.join(root, 'artifacts', 'checks');
+const target = path.join(root, 'artifacts', 'v1.2.0', 'checks');
 const appPath = process.env.WE1LINK_CHECK_ASAR ? path.join(root, 'release/win-unpacked/resources/app.asar') : path.join(root, 'artifacts', 'preview');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -44,6 +44,9 @@ async function check(scale) {
     const info = await page.evaluate(() => [devicePixelRatio, innerWidth, innerHeight]);
     console.log('layout', info);
     assert.ok(Math.abs(info[0] - scale) < 0.01);
+    await page.locator('html[data-appearance=neumorphic][data-theme=light]').waitFor();
+    assert.notEqual(await page.locator('.sidebar-note .tiny-orbit').evaluate(node => getComputedStyle(node).boxShadow),'none');
+    await page.evaluate(() => window.campus.setAppearance('liquid'));
     await page.locator('html[data-appearance=liquid][data-theme=light]').waitFor();
     assert.equal(await page.locator('nav button').count(), 6);
     assert.equal(await page.locator('.quick-setting').count(), 4);
@@ -75,9 +78,19 @@ async function check(scale) {
       const style = s => getComputedStyle(document.querySelector(s));
       return [style('.sidebar').backgroundColor, style('.titlebar').backgroundColor,
         style('main').borderTopLeftRadius, style('main').backgroundColor, style('.account-card').backgroundColor,
-        style('.lg-panel').top, style('.lg-panel').borderRadius];
+        style('.lg-panel').top, style('.lg-panel').borderRadius, style('.presence-summary,.heading-dot').color];
     });
-    assert.deepEqual(area, ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', '0px', 'rgb(245, 247, 248)', 'rgb(255, 255, 255)', '8px', '20px']);
+    assert.deepEqual(area, ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', '0px', 'rgb(242, 246, 252)', 'rgb(252, 253, 255)', '8px', '20px', 'rgb(40, 92, 165)']);
+    const sparkle = await page.locator('.sidebar-note .tiny-orbit').evaluate(node => {
+      const css = getComputedStyle(node);
+      return [css.backgroundColor,css.backgroundImage,css.boxShadow,getComputedStyle(node.querySelector('svg')).color];
+    });
+    assert.deepEqual(sparkle,['rgba(0, 0, 0, 0)','none','none','rgb(37, 78, 130)']);
+    const seam = await page.evaluate(() => {
+      const bounds = selector => document.querySelector(selector).getBoundingClientRect();
+      return [bounds('.lg-panel').right-bounds('.lg-topbar').left, bounds('.lg-topbar').bottom-bounds('main').top];
+    });
+    assert.ok(seam.every(offset => Math.abs(offset) < 1),'Liquid frame seam '+seam);
     if (scale === 1) await checkColumns(page);
     for (const tab of ['连接概览', '网络管理', '消息中心', '活动日志', '开发日志', '应用设置']) {
       await nav(tab);
@@ -89,7 +102,7 @@ async function check(scale) {
       }
       if (scale === 2) await page.screenshot({ path: path.join(target, tab + '.png') });
     }
-    const appearance = page.getByRole('radio', { name:'经典主题' });
+    const appearance = page.getByRole('radio', { name:'玻璃拟态' });
     await appearance.click();
     const theme = page.getByLabel('明暗配色');
     await theme.selectOption('system');
@@ -102,7 +115,7 @@ async function check(scale) {
     await page.getByRole('radio', { name:'液态玻璃' }).click();
     await page.locator('html[data-appearance=liquid][data-theme=light]').waitFor();
     await appearance.click();
-    await page.locator('html[data-appearance=classic][data-theme=dark]').waitFor();
+    await page.locator('html[data-appearance=glass][data-theme=dark]').waitFor();
     assert.equal(await theme.inputValue(), 'dark');
     await nav('网络管理');
     await button('添加账号').click();
@@ -128,14 +141,14 @@ async function check(scale) {
     await page.locator('.account-switch-modal').waitFor({ state: 'detached' });
     assert.deepEqual(errors, []);
     if (scale === 1 && process.env.MEASURE) {
-      const style = process.env.REVIEW_STYLE || 'classic';
-      if (style !== 'classic') {
+      const style = process.env.REVIEW_STYLE || 'glass';
+      if (style !== 'glass') {
         await page.evaluate(async name => {
           await window.campus.setAppearance(name);
           const { preferences } = await window.campus.getSnapshot();
-          await window.campus.savePreferences({ ...preferences, [name + 'Theme']:'dark' });
+          if (name !== 'liquid') await window.campus.savePreferences({ ...preferences, [name + 'Theme']:'dark' });
         }, style);
-        await page.locator('html[data-appearance='+style+'][data-theme=dark]').waitFor();
+        await page.locator('html[data-appearance='+style+'][data-theme='+(style === 'liquid' ? 'light' : 'dark')+']').waitFor();
         await wait(400);
       }
       await measure(instance, page);
@@ -189,6 +202,7 @@ async function checkOnline() {
     page.on('pageerror', e => errors.push(e.message));
     const button = name => page.getByRole('button', { name, exact: true }).first();
     await page.bringToFront();
+    await page.evaluate(() => window.campus.setAppearance('liquid'));
     await page.getByText('暂无法读取', { exact:true }).waitFor();
     assert.equal(await page.locator('.session-details .identity-button').count(), 0);
     assert.equal(await page.locator('.session-details div').filter({hasText:'当前账号'}).locator('dd').innerText(), '未确认');
@@ -301,7 +315,7 @@ async function measure(instance, page) {
   const next = instance.waitForEvent('window', { timeout: 9000 });
   await instance.evaluate(({ app }) => { app.emit('activate'); });
   const restored = await next;
-  await restored.locator('[data-theme=dark] .connection-banner').waitFor({ timeout: 8000 });
+  await restored.locator('[data-theme='+(process.env.REVIEW_STYLE === 'liquid' ? 'light' : 'dark')+'] .connection-banner').waitFor({ timeout: 8000 });
   const metrics = { fps, before, samples, reopenMs: Date.now() - start };
   console.log('Performance', JSON.stringify(metrics));
   const name = process.env.REVIEW_STYLE ? 'metrics-' + process.env.REVIEW_STYLE + '.json' : 'metrics.json';

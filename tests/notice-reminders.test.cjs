@@ -197,6 +197,71 @@ test('portal and online services use independent baselines, progress and expiry'
   assert.equal(f.sent[1].closed,true);
 });
 
+test('first sync archives current campus announcements before Windows identifies the network', async t => {
+  const f = fixture(t), c = f.make();
+  const settings = { profileId:'builtin-cdut-yibin-ruijie' };
+  const wired = { ...news(), audience:'yibin', network:'wired' };
+  const wireless = { ...news(), network:'wireless' };
+  const items = [wired, wireless];
+  const d = new Announcements({
+    directory:f.directory, preference:()=>'system', fetchNotices:async()=>items,
+    onChange:(_,list)=>{ if(list)c.update('developer',list,item=>!d.knownUpdate(item)); },
+  });
+  t.after(()=>d.dispose());
+  c.setForeground(true);
+  d.setScope({ settings, network:{ wireConnected:null } });
+  await d.refresh();
+  assert.deepEqual(d.snapshot().notices,[]);
+  const saved = JSON.parse(fs.readFileSync(d.file, 'utf8'));
+  assert.equal(saved.acknowledged[wired.id]?.revision,1);
+  assert.equal(saved.acknowledged[wireless.id]?.revision,1);
+  d.setScope({ settings:{ profileId:'other-campus' }, network:{ wireConnected:true } });
+  assert.deepEqual(d.snapshot().notices,[]);
+  d.setScope({ settings, network:{ wireConnected:true } });
+  assert.deepEqual(d.snapshot().notices,[wired]);
+  d.setScope({ settings, network:{ wireConnected:false, label:'WIFI-STU', mode:'auto' } });
+  assert.deepEqual(d.snapshot().notices,[wireless]);
+  assert.deepEqual(c.snapshot(),{ unreadCount:0, pending:null });
+  assert.equal(f.sent.length,0);
+
+  items[0] = { ...wired, revision:2 };
+  await d.refresh();
+  assert.equal(f.sent.length,0);
+  d.setScope({ settings, network:{ wireConnected:true } });
+  assert.equal(f.sent.length,1);
+  f.sent[0].done(true);
+  assert.deepEqual(c.snapshot().pending.keys,[wired.id+':2']);
+  d.acknowledge(wired.id,2);
+  await d.refresh();
+  assert.deepEqual(c.snapshot(),{ unreadCount:0, pending:null });
+  assert.equal(f.sent.length,1);
+});
+
+test('a scheduled announcement waits for its start and a known revision survives first sync', async t => {
+  const f = fixture(t), c = f.make();
+  let now = Date.now();
+  const timers = new Map();
+  const known = { ...news(), revision:2, network:'wired' };
+  const upcoming = { ...news(), startsAt:now+1000, network:'wired' };
+  const d = new Announcements({
+    directory:f.directory, preference:()=>'system', now:()=>now, fetchNotices:async()=>[known,upcoming],
+    schedule:(callback,delay)=>{ timers.set(callback,delay); return callback; }, cancel:key=>timers.delete(key),
+    onChange:(_,list)=>{ if(list)c.update('developer',list,item=>!d.knownUpdate(item)); },
+  });
+  t.after(()=>d.dispose());
+  d.importHistory({ [known.id]:{ revision:1, expiresAt:known.endsAt } });
+  d.setScope({ settings:{ profileId:'builtin-cdut-yibin-ruijie' }, network:{ wireConnected:true } });
+  await d.refresh();
+  assert.deepEqual(d.snapshot().unreadIds,[known.id]);
+  assert.equal(f.sent.length,1);
+  d.acknowledge(known.id,2);
+  assert.equal(timers.get(d.expiry),1000);
+  now = upcoming.startsAt;
+  d.expiry();
+  assert.deepEqual(d.snapshot().unreadIds,[upcoming.id]);
+  assert.equal(f.sent.length,2);
+});
+
 test('Windows headers are distinct and untrusted data cannot inject launch arguments or XML', () => {
   const token = randomUUID();
   const a = toastOptions({source:'school',token,titles:['测试 & <actions/>','B']},'file:///logo.png');

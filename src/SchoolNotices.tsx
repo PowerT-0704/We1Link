@@ -4,18 +4,18 @@ import type { CampusNotice } from './types';
 
 export function SchoolImages({ notice }: { notice: CampusNotice }) {
   const [images, setImages] = useState<string[]>([]);
-  const [message, setMessage] = useState('');
+  const [state, setState] = useState<'idle' | 'loading' | 'failed'>('idle');
   async function load() {
-    setMessage('正在从学校门户加载…');
+    setState('loading');
     try {
       const values = await Promise.all(Array.from({ length: notice.images }, (_, i) => api.schoolImage(notice.id, i)));
       setImages(values);
-      setMessage('');
-    } catch { setMessage('图片暂不可用，请在校园网环境打开认证门户查看。'); }
+      setState('idle');
+    } catch { setState('failed'); }
   }
   return <>
-    {notice.images > 0 && !images.length && <button disabled={!!message} onClick={() => void load()}>查看公告图片与二维码</button>}
-    {message && <p>{message}</p>}
+    {notice.images > 0 && !images.length && <button disabled={state === 'loading'} onClick={() => void load()}>{state === 'failed' ? '重新加载公告图片与二维码' : '查看公告图片与二维码'}</button>}
+    {state !== 'idle' && <p role="status">{state === 'loading' ? '正在从学校门户加载…' : '图片暂不可用，请连接校园网后重试，或打开认证门户查看。'}</p>}
     {images.map((url, i) => <img key={i} src={url} width="170" alt="校方公告附图"/>)}
   </>;
 }

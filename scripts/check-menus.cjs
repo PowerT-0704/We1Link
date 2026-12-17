@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { _electron:electron } = require('playwright');
-const output = path.resolve(__dirname, '../artifacts/welcome');
+const output = path.resolve(__dirname, '../artifacts/v1.2.0/welcome');
 
 async function run() {
   fs.mkdirSync(output,{recursive:true});
@@ -54,12 +54,12 @@ async function run() {
     };
     const palette = 'select[aria-label="明暗配色"]';
     const role = 'select[aria-label="角色表现"]';
-    for (const style of ['classic','neumorphic','gradient','liquid']) {
+    for (const style of ['neumorphic','gradient','liquid','glass']) {
       for (const tone of style === 'liquid' ? ['light'] : ['light','dark']) {
         await page.evaluate(async ({style,tone}) => {
           await window.campus.setAppearance(style);
           const { preferences } = await window.campus.getSnapshot();
-          await window.campus.savePreferences({...preferences,theme:tone,neumorphicTheme:tone,gradientTheme:tone});
+          await window.campus.savePreferences({...preferences,theme:tone,neumorphicTheme:tone,gradientTheme:tone,glassTheme:tone});
         },{style,tone});
         await page.locator('html[data-appearance='+style+'][data-theme='+tone+']').waitFor();
         await nav('应用设置');

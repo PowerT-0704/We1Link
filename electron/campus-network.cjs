@@ -24,7 +24,9 @@ const waitMessages = {
 };
 const emptyPreferences = () => ({ mode: 'auto', wifiBehavior: 'authenticate', records: [] });
 const keyOf = item => item.networkId + ':' + item.type;
-const sameAdapter = (left, right) => Boolean(left && right && keyOf(left) === keyOf(right) && left.index === right.index);
+// Windows may reuse a network ID across different wireless names.
+const sameNetwork = (left, right) => keyOf(left) === keyOf(right) && (left.type !== 'wireless' || left.label === right.label);
+const sameAdapter = (left, right) => Boolean(left && right && sameNetwork(left, right) && left.index === right.index);
 const changed = () => new CampusError('网络已变化，请重新检测校园网。', 'NETWORK_CHANGED');
 
 function origin(value) {
@@ -71,7 +73,7 @@ class CampusNetwork {
   onUnrememberedNetwork(profileId, preferences) {
     const medium = this.medium(preferences.mode);
     const rows = this.observer.rows.filter(row => row.type === medium);
-    return rows.length > 0 && !preferences.records.some(record => record.profileId === profileId && rows.some(row => keyOf(row) === keyOf(record)));
+    return rows.length > 0 && !preferences.records.some(record => record.profileId === profileId && rows.some(row => sameNetwork(row, record)));
   }
 
   waitingState(mode) {
@@ -127,9 +129,9 @@ class CampusNetwork {
     const medium = this.medium(mode);
     const rows = this.observer.rows.filter(row => row.type === medium);
     if (signal.aborted || !rows.length) return null;
-    const records = preferences.records.filter(record => record.profileId === profile.id && rows.some(row => keyOf(row) === keyOf(record)));
+    const records = preferences.records.filter(record => record.profileId === profile.id && rows.some(row => sameNetwork(row, record)));
     const campusRows = rows.filter(row => isCampusWifi(profile, row));
-    const targets = records.map(record => ({ url: record.portal, record, wifi: campusRows.find(row => keyOf(row) === keyOf(record)) }));
+    const targets = records.map(record => ({ url: record.portal, record, wifi: campusRows.find(row => sameNetwork(row, record)) }));
     if ((!trustedOnly || campusWifiStatus) && campusRows.length === 1 && !targets.some(target => target.wifi)) {
       targets.push({ url: profile.homepage, wifi: campusRows[0] });
     }
@@ -138,7 +140,7 @@ class CampusNetwork {
       let adapter;
       try { adapter = await this.observer.route(await this.addressFor(safeUrl(wifi ? profile.homepage : url)), wifi?.index); } catch { continue; }
       if (signal.aborted || medium !== this.medium(mode)) return null;
-      if (!rows.some(row => sameAdapter(row, adapter)) || (record && keyOf(record) !== keyOf(adapter))) continue;
+      if (!rows.some(row => sameAdapter(row, adapter)) || (record && !sameNetwork(record, adapter))) continue;
       if (wifi ? !sameAdapter(wifi, adapter) : isCampusWifi(profile, adapter)) continue;
       const scope = { adapter, record, signal, manual, mode, profileId: profile.id, campusWifi: Boolean(wifi) };
       scope.request = this.requester(scope, profile, budget);
@@ -209,12 +211,13 @@ class CampusNetwork {
     } catch { /* No evidence means the current network cannot be enrolled. */ }
   }
 
-  remember(profileId, records, { newOnly = false } = {}) {
+  remember(profileId, records, { newOnly = false, refreshWirelessLabel = false } = {}) {
     const proof = this.proof;
     if (!proof || proof.scope.profileId !== profileId || !this.usable(proof.scope)) throw new Error('请先在当前网络手动检测已认证状态，或成功连接校园网。');
     const { adapter } = proof.scope;
     const existing = records.find(record => keyOf(record) === keyOf(adapter) && record.profileId === profileId);
-    if (existing && newOnly) return null;
+    if (existing && newOnly && !(refreshWirelessLabel && adapter.type === 'wireless' &&
+        existing.label !== adapter.label && existing.portal === proof.portal)) return null;
     if (!existing && records.length >= MAX_RECORDS) throw new Error('已记住的校园网达到上限，请先移除一条记录。');
     const record = { id: existing?.id ?? randomUUID(), networkId: adapter.networkId, type: adapter.type, profileId, label: adapter.label, portal: proof.portal };
     return { record, records: [...records.filter(item => item.id !== record.id), record] };
@@ -228,7 +231,7 @@ class CampusNetwork {
     const remembered = scoped && Boolean(record);
     const proof = this.proof;
     const canRemember = Boolean(proof && this.usable(proof.scope) && proof.scope.profileId === profileId &&
-      !preferences.records.some(item => keyOf(item) === keyOf(proof.scope.adapter) && item.profileId === profileId && item.portal === proof.portal));
+      !preferences.records.some(item => sameNetwork(item, proof.scope.adapter) && item.profileId === profileId && item.portal === proof.portal));
     const candidate = scoped && this.probed.get(keyOf(scope.adapter)) === profileId;
     let state = this.waitingState(preferences.mode);
     if (canRemember) state = medium === 'wired' ? 'wired' : 'candidate';
@@ -247,4 +250,4 @@ class CampusNetwork {
   }
 }
 
-module.exports = { CampusNetwork, campusSsid, isCampusWifi, emptyPreferences, modes, wifiBehaviors, readNetworkPreferences };
+module.exports = { CampusNetwork, campusSsid, isCampusWifi, sameAdapter, sameNetwork, emptyPreferences, modes, wifiBehaviors, readNetworkPreferences };

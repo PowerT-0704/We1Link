@@ -21,6 +21,9 @@ if (!process.argv.includes('--welcome')) {
   const { YibinService } = require(path.join(root, 'electron', 'yibin.cjs'));
   const fixture = new YibinService({ directory:temp });
   fixture.setCredentials({ username:id, password:'preview-only', rememberPassword:false });
+  if (process.argv.includes('--pink')) {
+    fixture.savePreferences({ ...fixture.snapshot().preferences, neumorphicPalette:'pink' });
+  }
   fixture.dispose();
 }
 let mode = 'online';
@@ -112,12 +115,10 @@ app.on('browser-window-created', (_, win) => {
     });
   }
   if (process.argv.includes('--review') && !process.argv.includes('--welcome')) {
-    win.webContents.once('did-finish-load', () => {
-      void win.webContents.executeJavaScript("window.campus.setAppearance('neumorphic')");
-    });
+
     const { workArea } = require('electron').screen.getDisplayMatching(win.getBounds());
     const width = Math.min(workArea.width - 50, 1260);
-    const height = Math.min(workArea.height - 50, 1320);
+    const height = Math.min(workArea.height - 50, 850);
     win.setBounds({ width, height, x:workArea.x + Math.round((workArea.width - width) / 2), y:workArea.y + Math.round((workArea.height - height) / 2) });
   }
   const send = win.webContents.send.bind(win.webContents);
@@ -129,7 +130,7 @@ app.on('browser-window-created', (_, win) => {
     if (latest?.app.needsOnboarding) return;
     if (input.type === 'keyDown' && input.key === 'F7' && !input.isAutoRepeat && latest) {
       event.preventDefault();
-      const options = ['classic','neumorphic','gradient','liquid'];
+      const options = ['neumorphic','gradient','liquid','glass'];
       const next = options[(options.indexOf(latest.settings.appearance) + 1) % options.length];
       void win.webContents.executeJavaScript('window.campus.setAppearance(' + JSON.stringify(next) + ')');
     }
@@ -158,9 +159,14 @@ ipcMain.handle = (channel, handler) => realHandle(channel, async (event, ...args
     case 'campus:getSchoolNotices': return [mockNotice];
     case 'campus:getOnlinePresence':
       if (process.argv.includes('--exercise-retry') && ++presenceReads === 1) return null;
-      return { status: 'ready', count: 26 };
-    case 'campus:getOnlineSettings': return { ...await handler(event), configured:true };
-    case 'campus:setOnlineParticipation': return { ...await handler(event, ...args), configured:true };
+      return { status: 'ready', count: 26, sessionId: scenes[sceneIndex][1] === 'connected' ? 100 : undefined };
+    case 'campus:getOnlineSettings':
+    case 'campus:setOnlineParticipation': {
+      const settings = await handler(event, ...args);
+      const eligible = settings.participating && scenes[sceneIndex][1] === 'connected' &&
+        (settings.presenceScope === 'authenticated' || (guard && !paused && scenes[sceneIndex][2] !== 'paused'));
+      return { ...settings, configured: true, reportStatus: eligible ? 'reported' : 'inactive', lastReportedAt: eligible ? new Date(time).toISOString() : null };
+    }
     case 'campus:getFeedbackStatus': return false;
     case 'campus:getMyFeedback': return { items: [], more: false };
     case 'campus:getAnnouncementState': return { unreadIds: [], pending: null, requested: null, notices: [{ id: 'preview', title: '微连桌面预览', text: '当前使用模拟数据，按 F8 切换首页状态', startsAt: time, endsAt: time + 86400000, revision: 1 }] };

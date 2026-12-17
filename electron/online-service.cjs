@@ -3,15 +3,22 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomBytes, randomUUID } = require('node:crypto');
-const { API_PREFIX, PRESENCE_INTERVAL, MAILBOX_TOKEN, ANNOUNCEMENT_AUDIENCES, ANNOUNCEMENT_NETWORKS, ANNOUNCEMENT_LIMIT,
+const { API_PREFIX, PRESENCE_INTERVAL, PRESENCE_TTL, MAILBOX_TOKEN, ANNOUNCEMENT_AUDIENCES, ANNOUNCEMENT_NETWORKS, ANNOUNCEMENT_LIMIT,
   FEEDBACK_CATEGORIES, randomId, boundedText, feedbackDraft } = require('./online-protocol.cjs');
 
 const FIRST_REPORT_JITTER = 3_000;
 const HEARTBEAT_JITTER = 15_000;
+const PRESENCE_FRESH_MS = 20_000;
+const PRESENCE_FAILURE_GRACE = 60_000;
 const RECEIPT = /^CL-[A-F0-9]{12}$/;
 
+function retryDeadline(value, now) {
+  const delay = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - now;
+  return now + (Number.isFinite(delay) ? Math.max(1_000, Math.min(delay, 86_400_000)) : 60_000);
+}
+
 class OnlineService {
-  constructor({ origin, requireConsent = false, directory, version, safeStorage, fetchRequest = fetch, schedule = setTimeout, cancel = clearTimeout, random = Math.random }) {
+  constructor({ origin, requireConsent = false, directory, version, safeStorage, fetchRequest = fetch, schedule = setTimeout, cancel = clearTimeout, random = Math.random, now = Date.now, onPresence }) {
     this.origin = origin;
     this.directory = directory;
     this.version = version;
@@ -20,7 +27,15 @@ class OnlineService {
     this.schedule = schedule;
     this.cancel = cancel;
     this.random = random;
+    this.now = now;
+    this.throttledUntil = new Map();
     this.requireConsent = requireConsent;
+    this.onPresence = onPresence;
+    this.presenceScope = 'guard';
+    this.authenticated = false;
+    this.checking = false;
+    this.reportedInSession = false;
+    this.presenceRevision = 0;
     this.optOutFile = path.join(directory, requireConsent ? 'online-presence-enabled' : 'online-presence-disabled');
     this.participating = requireConsent === fs.existsSync(this.optOutFile);
     this.guardActive = false;
@@ -32,6 +47,9 @@ class OnlineService {
     this.timer = null;
     this.heartbeat = null;
     this.pendingRead = null;
+    this.presenceSample = null;
+    this.presenceFailedAt = null;
+    this.nextReadAt = 0;
     this.lastReportedAt = null;
   }
 
@@ -61,8 +79,11 @@ class OnlineService {
   }
 
   settings() {
-    const reportStatus = !this.canReport() ? 'inactive' : this.failed ? 'retrying' : this.lastReportedAt ? 'reported' : 'waiting';
-    return { configured: Boolean(this.origin), participating: this.participating, reportStatus, lastReportedAt: this.lastReportedAt };
+    const reportStatus = !this.canReport() ? 'inactive' :
+      this.requireConsent && this.presenceSample?.status === 'disabled' ? 'disabled' :
+      this.failed ? 'retrying' : this.reportedInSession ? 'reported' : 'waiting';
+    return { configured: Boolean(this.origin), participating: this.participating, reportStatus, lastReportedAt: this.lastReportedAt,
+      ...(this.requireConsent ? { presenceScope: this.presenceScope } : {}) };
   }
 
   setParticipation(enabled) {
@@ -78,8 +99,10 @@ class OnlineService {
   }
 
   // We1Link stores the choice together with onboarding data, independent of connectivity.
-  applyParticipation(enabled) {
+  applyParticipation(enabled, scope = this.presenceScope) {
+    if (typeof enabled !== 'boolean' || !['guard', 'authenticated'].includes(scope)) throw new Error('在线统计设置无效。');
     this.participating = enabled;
+    this.presenceScope = scope;
     this.reconcile();
     return this.settings();
   }
@@ -87,23 +110,44 @@ class OnlineService {
   updateGuard(snapshot) {
     if (this.portalSessionId !== snapshot.portalSessionId) {
       this.portalSessionId = snapshot.portalSessionId;
+      this.authenticated = false;
+      this.heartbeat?.abort();
+      this.clearReportTimer();
+      this.reportedInSession = false;
       this.pendingRead = null;
+      this.presenceSample = null;
+      this.presenceFailedAt = null;
+      this.nextReadAt = 0;
     }
-    this.guardActive = snapshot.connection.monitoring && (!snapshot.network || snapshot.network.state === 'remembered');
+    const { connection, network } = snapshot;
+    // A manual recheck on the same session may briefly show "checking".
+    // Keep its existing timer, but do not begin a heartbeat until it resolves.
+    this.checking = this.requireConsent && connection.status === 'checking';
+    this.authenticated = (connection.status === 'connected' || (this.checking && this.authenticated)) && !connection.awaitingConfirmation &&
+      Number.isSafeInteger(this.portalSessionId) && this.portalSessionId > 0 &&
+      network?.state === 'remembered' && network.trusted === true && !network.forgotten;
+    this.guardActive = connection.monitoring && !connection.reconnectPaused && (!network || network.state === 'remembered');
     this.reconcile();
   }
 
   setSuspended(suspended) {
     this.suspended = suspended;
+    if (suspended) this.pendingRead = null;
     this.reconcile();
   }
 
-  canReport() { return this.origin && this.participating && this.guardActive && !this.suspended && !this.disposed; }
+  eligible() {
+    const eligible = this.requireConsent ? this.authenticated && (this.presenceScope === 'authenticated' || this.guardActive) : this.guardActive;
+    return Boolean(this.origin && this.participating && eligible && !this.suspended && !this.disposed);
+  }
+
+  canReport() { return !this.checking && this.eligible(); }
 
   reconcile() {
-    if (this.canReport()) {
-      this.queue(Math.floor(this.random() * FIRST_REPORT_JITTER));
+    if (this.eligible()) {
+      if (!this.checking) this.queue(Math.floor(this.random() * FIRST_REPORT_JITTER));
     } else {
+      this.reportedInSession = false;
       this.clearReportTimer();
       this.heartbeat?.abort();
     }
@@ -115,7 +159,7 @@ class OnlineService {
   }
 
   queue(delay) {
-    if (this.timer !== null || this.heartbeat || !this.canReport()) return;
+    if (this.timer !== null || this.heartbeat || !this.eligible()) return;
     this.timer = this.schedule(() => {
       this.timer = null;
       void this.report();
@@ -142,9 +186,13 @@ class OnlineService {
 
   async request(route, body, signal, { mailbox, limit = 2048 } = {}) {
     if (!this.origin) throw new Error('在线服务尚未配置。');
+    const method = body ? 'POST' : 'GET';
+    const key = method + ' ' + route.split('?', 1)[0];
+    const rateLimit = () => Object.assign(new Error('请求过于频繁，请稍后重试。'), { status: 429 });
+    if (this.throttledUntil.get(key) > this.now()) throw rateLimit();
     const timeout = AbortSignal.timeout(5_000);
     const response = await this.fetchRequest(`${this.origin}${API_PREFIX}${route}`, {
-      method: body ? 'POST' : 'GET',
+      method,
       headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}),
         ...(mailbox ? { Authorization: `Bearer ${mailbox}` } : {}) },
       body: body ? JSON.stringify(body) : undefined,
@@ -153,7 +201,11 @@ class OnlineService {
     });
     if (!response.ok) {
       await response.body?.cancel();
-      if (response.status === 429) throw new Error('请求过于频繁，请稍后重试。');
+      if (response.status === 429) {
+        const until = retryDeadline(response.headers.get('retry-after'), this.now());
+        this.throttledUntil.set(key, Math.max(until, this.throttledUntil.get(key) ?? 0));
+        throw rateLimit();
+      }
       throw Object.assign(new Error('在线服务暂不可用，请稍后重试。'), { status: response.status });
     }
     // The service only returns small status objects. Bound reads even if a proxy returns a different response.
@@ -180,6 +232,50 @@ class OnlineService {
     return { status: value?.enabled === false ? 'disabled' : 'unavailable' };
   }
 
+  // The renderer can be destroyed in efficiency mode. Keep only the current
+  // session's aggregate in main memory. Heartbeat probes bypass this cache.
+  presenceSnapshot() {
+    const now = this.now();
+    // An idle window must not resurrect counts older than the server's heartbeat window.
+    const sample = this.presenceSample && now - this.presenceSample.updatedAt < PRESENCE_TTL ? this.presenceSample : null;
+    const failedAt = this.presenceFailedAt;
+    const refreshAt = Math.max(this.nextReadAt, this.throttledUntil.get('GET /presence') ?? 0);
+    const sessionId = this.portalSessionId;
+    const revision = this.presenceRevision;
+    if (!sample && failedAt === null && refreshAt <= now) return null;
+    if (!sample || (failedAt !== null && now - failedAt >= PRESENCE_FAILURE_GRACE)) {
+      return { status: 'unavailable', sessionId, revision, refreshAt };
+    }
+    return {
+      ...sample, sessionId, revision, stale: failedAt !== null || now - sample.updatedAt >= PRESENCE_FRESH_MS,
+      refreshAt: failedAt === null ? refreshAt : Math.min(refreshAt, failedAt + PRESENCE_FAILURE_GRACE),
+    };
+  }
+
+  async foregroundPresence() {
+    if (!this.origin || this.suspended || this.disposed) return null;
+    const cached = this.presenceSnapshot();
+    if (cached && cached.refreshAt > this.now()) return cached;
+    const sessionId = this.portalSessionId;
+    await this.getPresence();
+    if (this.suspended || this.disposed || sessionId !== this.portalSessionId) return null;
+    return this.presenceSnapshot();
+  }
+
+  recordPresence(value) {
+    this.presenceRevision++;
+    const now = this.now();
+    if (value.status === 'unavailable') {
+      this.nextReadAt = now + (this.presenceFailedAt === null ? 2_000 : PRESENCE_FRESH_MS);
+      this.presenceFailedAt ??= now;
+    } else {
+      this.presenceSample = { ...value, updatedAt: now };
+      this.nextReadAt = now + PRESENCE_FRESH_MS;
+      this.presenceFailedAt = null;
+    }
+    return value;
+  }
+
   getPresence() {
     if (!this.origin || this.suspended || this.disposed) return Promise.resolve({ status: 'unavailable' });
     if (this.pendingRead) return this.pendingRead;
@@ -193,34 +289,51 @@ class OnlineService {
         this.clearReportTimer();
         this.reconcile();
       }
-      return presence;
+      return this.recordPresence(presence);
     }).catch(() => {
-      if (this.pendingRead === current) this.remoteEnabled = false;
-      return { status: 'unavailable' };
+      // A failed count read does not disable an otherwise healthy POST stream.
+      return this.pendingRead === current ? this.recordPresence({ status: 'unavailable' }) : { status: 'unavailable' };
     }).finally(() => { if (this.pendingRead === current) this.pendingRead = null; });
     this.pendingRead = current;
     return current;
   }
 
   async report() {
-    if (!this.canReport()) return;
+    if (!this.canReport() || this.heartbeat) return;
     const controller = new AbortController();
     this.heartbeat = controller;
     let accepted = false;
+    let deferred = false;
     try {
       if (!this.remoteEnabled) await this.getPresence();
+      // Verification began while the probe was pending. No POST was attempted,
+      // so let the next verified snapshot restart the first-report timer.
+      if (this.remoteEnabled && this.checking) {
+        deferred = true;
+        return;
+      }
       if (this.remoteEnabled && this.canReport() && !controller.signal.aborted) {
-        const result = this.presenceState(await this.request('/presence', { installationId: this.installationId() }, controller.signal));
+        const value = await this.request('/presence', { installationId: this.installationId() }, controller.signal);
+        if (controller.signal.aborted || !this.eligible()) return;
+        const result = this.presenceState(value);
         if (result.status === 'ready') {
-          this.lastReportedAt = new Date().toISOString();
+          this.lastReportedAt = new Date(this.now()).toISOString();
+          this.reportedInSession = true;
           accepted = true;
+        }
+        if (result.status !== 'unavailable') {
+          // The server has already deduplicated this installation. Its POST
+          // response supersedes every GET started before the acknowledgement.
+          this.pendingRead = null;
+          this.recordPresence(result);
+          this.onPresence?.(this.presenceSnapshot());
         }
       }
     } catch {
       if (!controller.signal.aborted) this.remoteEnabled = false;
     } finally {
       this.heartbeat = null;
-      if (controller.signal.aborted) this.reconcile();
+      if (controller.signal.aborted || deferred) this.reconcile();
       else {
         this.failed = accepted ? 0 : Math.min(this.failed + 1, 4);
         if (accepted) this.acceleratedRetry = false;
@@ -238,7 +351,7 @@ class OnlineService {
     catch (error) {
       if (error.status === 403) return { status: 'closed' };
       if (error.status === 410) return { status: 'deleted' };
-      if (error.message === '请求过于频繁，请稍后重试。') throw error;
+      if (error.status === 429) throw error;
       throw new Error('留言暂时无法发送，草稿已保留。');
     }
     if (typeof result?.id !== 'string' || !RECEIPT.test(result.id)) throw new Error('未能确认留言结果，请重试。');
@@ -277,6 +390,7 @@ class OnlineService {
 
   dispose() {
     this.disposed = true;
+    this.pendingRead = null;
     this.reconcile();
   }
 }

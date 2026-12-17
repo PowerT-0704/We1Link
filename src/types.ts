@@ -2,13 +2,16 @@ export type ConnectionState = 'idle' | 'checking' | 'connecting' | 'connected' |
 export interface ProfileField { key: string; label: string; default?: string; placeholder?: string; options?: { label: string; value: string }[] }
 export interface Profile { id: string; name: string; description: string; version: string; author: string; homepage: string; builtin: boolean; protocol: string; fields?: ProfileField[]; portalDiscovery?: { url: string }; archived?: boolean }
 export type AccountVisibility = 'masked' | 'full';
-export type Appearance = 'liquid' | 'classic' | 'neumorphic' | 'gradient';
+export type Appearance = 'neumorphic' | 'gradient' | 'liquid' | 'glass';
+export type NeumorphicPaletteId = 'default' | 'pink' | 'violet';
+export type PaletteId = NeumorphicPaletteId | 'mint' | 'apricot';
 export type ColorMode = 'light' | 'dark' | 'system';
 export type CharacterMode = 'expressive' | 'simple' | 'static' | 'off';
 export interface Settings { profileId: string; username: string; rememberPassword: boolean; autoLaunch: boolean; autoConnect: boolean; autoReconnect: boolean; reconnectIntervalSeconds: number; minimizeToTray: boolean; efficiencyMode: boolean; appearance: Appearance; accountVisibility: AccountVisibility; parameters: Record<string, string> }
 export interface CredentialStatus { storage: 'encrypted' | 'session' | 'none'; available: boolean; needsRetry: boolean; message: string }
 export interface CredentialInput { username: string; password: string; rememberPassword?: boolean }
-export type OnboardingInput = CredentialInput & { privacyAcknowledged: true; participate: boolean; rememberPassword: boolean; reconnectIntervalSeconds: number; networkMode: NetworkMode; appearance: Appearance };
+export type PresenceScope = 'guard' | 'authenticated';
+export type OnboardingInput = CredentialInput & { privacyAcknowledged: true; participate: boolean; presenceScope: PresenceScope; rememberPassword: boolean; reconnectIntervalSeconds: number; networkMode: NetworkMode; appearance: Appearance };
 export type PortalOverview = ({ status: 'ready'; name: string | null; account?: string; deviceCount: number | null } | { status: 'unavailable' }) & { localAddress?: string };
 export interface RequestDiagnostic { method: string; url: string; redirectTo?: string; redirectDecision?: string; status?: number; statusText?: string; contentType?: string; durationMs: number; responseBody: string; truncated: boolean }
 export interface LogEntry { id: string; time: string; level: 'info' | 'success' | 'warning' | 'error'; message: string; details?: { code: string; requests: RequestDiagnostic[] } }
@@ -28,16 +31,25 @@ export interface CampusNetworkView {
   records: { id: string; label: string; type: 'wired' | 'wireless'; profileId: string }[];
 }
 export interface SavedCampusAccount { username: string; startup: boolean; encrypted: boolean }
-export interface Snapshot { preferences: Preferences; recovery: NetworkRecoveryState; savedAccounts?: SavedCampusAccount[]; selectedAccount?: { username: string; credentialStatus: CredentialStatus } | null; sessionUsername?: string; portalSessionId?: number; network?: CampusNetworkView; settings: Settings; hasPassword: boolean; credentialStatus: CredentialStatus; profiles: Profile[]; connection: { status: ConnectionState; message: string; monitoring: boolean; recoveryPhase?: 'checking' | 'reconnecting'; awaitingConfirmation?: boolean; reconnectPaused?: boolean; portalUrl?: string; ip?: string; since?: string; checkedAt?: string; refreshing?: boolean; canDisconnect?: boolean }; logs: LogEntry[]; app: { version: string; platform: string; packaged: boolean; windowGlass: boolean; firstRun: boolean; needsOnboarding: boolean; presenceConsent: 'pending' | 'accepted' | 'withdrawn'; secureStorage: boolean } }
+export interface Snapshot { preferences: Preferences; recovery: NetworkRecoveryState; savedAccounts?: SavedCampusAccount[]; selectedAccount?: { username: string; credentialStatus: CredentialStatus } | null; sessionUsername?: string; portalSessionId?: number; network?: CampusNetworkView; settings: Settings; hasPassword: boolean; credentialStatus: CredentialStatus; profiles: Profile[]; connection: { status: ConnectionState; message: string; monitoring: boolean; recoveryPhase?: 'checking' | 'reconnecting'; awaitingConfirmation?: boolean; reconnectPaused?: boolean; portalUrl?: string; ip?: string; since?: string; checkedAt?: string; refreshing?: boolean; canDisconnect?: boolean }; logs: LogEntry[]; app: { version: string; platform: string; packaged: boolean; windowGlass: boolean; firstRun: boolean; needsOnboarding: boolean; presenceConsent: 'pending' | 'accepted' | 'withdrawn'; presenceScope: PresenceScope; secureStorage: boolean } }
 export interface ConnectInput { profileId: string; username: string; password: string; rememberPassword: boolean; parameters: Record<string, string> }
 export type AccountConnectInput = Pick<ConnectInput, 'profileId' | 'username'> & Partial<Omit<ConnectInput, 'profileId' | 'username'>> & { replace?: boolean; acceptExisting?: boolean };
 export interface OnlineSettings {
   configured: boolean;
+  foreground?: boolean;
+  cachedPresence?: OnlinePresence | null;
   participating: boolean;
-  reportStatus: 'inactive' | 'waiting' | 'reported' | 'retrying';
+  presenceScope: PresenceScope;
+  reportStatus: 'inactive' | 'waiting' | 'reported' | 'retrying' | 'disabled';
   lastReportedAt: string | null;
 }
-export type OnlinePresence = { status: 'ready'; count: number } | { status: 'disabled' } | { status: 'unavailable' };
+export type OnlinePresence = ({ status: 'ready'; count: number } | { status: 'disabled' } | { status: 'unavailable' }) & {
+  sessionId?: number;
+  revision?: number;
+  updatedAt?: number;
+  refreshAt?: number;
+  stale?: boolean;
+};
 export type FeedbackCategory = 'connection' | 'bug' | 'suggestion' | 'other';
 export interface FeedbackDraft { requestId: string; category: FeedbackCategory; text: string }
 export type FeedbackResult = { status: 'sent'; id: string; canView: boolean } | { status: 'closed' } | { status: 'deleted' };
@@ -102,8 +114,9 @@ export interface CampusAPI {
   forgetNetwork(id: string): Promise<Snapshot>;
   exportDiagnostics(): Promise<{ canceled: boolean; path?: string }>;
   getOnlineSettings(): Promise<OnlineSettings>;
-  setOnlineParticipation(enabled: boolean): Promise<OnlineSettings>;
+  setOnlineParticipation(enabled: boolean, scope: PresenceScope): Promise<OnlineSettings>;
   getOnlinePresence(): Promise<OnlinePresence | null>;
+  onOnlinePresence(callback: (value: OnlinePresence) => void): () => void;
   onOnlineForeground(callback: (foreground: boolean) => void): () => void;
   sendOnlineFeedback(draft: FeedbackDraft): Promise<FeedbackResult>;
   getFeedbackStatus(): Promise<boolean>;
@@ -134,6 +147,10 @@ export interface AppearanceSettings {
   theme: ColorMode;
   neumorphicTheme: ColorMode;
   gradientTheme: ColorMode;
+  glassTheme: ColorMode;
+  neumorphicPalette: NeumorphicPaletteId;
+  gradientPalette: PaletteId;
+  glassPalette: PaletteId;
   characterMode: CharacterMode;
   reducedMotion: boolean;
 }

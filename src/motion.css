@@ -1,0 +1,53 @@
+/* Keep a 12px native drag target. Only its 6px centre becomes visible.
+   No width changes during scrolling, including in nested lists and dialogs. */
+@media (forced-colors:none) {
+  :root { --thumb:color-mix(in srgb,var(--sub,#527568) 45%,transparent); }
+  .welcome-body { scrollbar-width:auto; }
+  ::-webkit-scrollbar { width:12px; height:12px; background:transparent; }
+  ::-webkit-scrollbar-button { display:none; }
+  ::-webkit-scrollbar-track,::-webkit-scrollbar-corner { background:transparent; }
+  ::-webkit-scrollbar-thumb {
+    border:3px solid transparent; border-radius:12px; background-clip:padding-box;
+    min-height:32px; min-width:32px; background-color:transparent;
+  }
+  [data-scrolling]::-webkit-scrollbar-thumb,
+  :root[data-near-edge]::-webkit-scrollbar-thumb,
+  :root[data-near-edge] main::-webkit-scrollbar-thumb,
+  :root[data-keyboard] :focus-visible::-webkit-scrollbar-thumb { background-color:var(--thumb); }
+  ::-webkit-scrollbar-thumb:hover { background-color:color-mix(in srgb,var(--green-dark) 65%,transparent); }
+  ::-webkit-scrollbar-thumb:active { background-color:var(--green-dark); }
+}
+@media (forced-colors:active) {
+  .sidebar,.lg-panel-inner { scrollbar-width:auto; }
+  .lg-panel-inner::-webkit-scrollbar { width:auto; }
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  :root[data-reduce=false] {
+    .nav-glider.animated { transition-duration:220ms; }
+    /* The tab body mounts once per page. Live status changes keep the same nodes. */
+    main[data-page] > :is(.connection-banner,.overview-grid,.settings-layout,.full-log-card) {
+      animation:page-arrive 180ms cubic-bezier(.2,.7,.3,1);
+    }
+    .app-shell:is(.appearance-enter-neumorphic,.appearance-enter-gradient,.appearance-enter-glass) .sidebar,
+    .app-shell[class*="appearance-enter-"] main { animation:surface-arrive 280ms ease-out; }
+    button { transition-duration:120ms; }
+    :is(.button,.icon-button,.overview-entry) {
+      transition-property:background-color,color,box-shadow,scale;
+      &:active:not(:disabled) { scale:.98; }
+    }
+    .toggle,.toggle > span { transition-duration:180ms; }
+    .saved-account-face,.saved-account-face::before,.appearance-options button { transition-duration:160ms; }
+    .saved-account-card,.home-saved-account :is(.saved-account-emblem,.saved-account-identity,.saved-account-details) {
+      animation-duration:160ms;
+    }
+    dialog[open]:not(.welcome-dialog) { animation:dialog-arrive 200ms cubic-bezier(.2,.75,.25,1); }
+    .connection-banner:has(.mascot-spot :is([data-scene=success],[data-scene=restored])) .orbit-one {
+      animation:signal-arrive 650ms ease-out;
+    }
+  }
+}
+@keyframes page-arrive { from { opacity:.74; translate:0 4px; } }
+@keyframes surface-arrive { from { opacity:.8; } }
+@keyframes dialog-arrive { from { opacity:.76; translate:0 4px; scale:.99; } }
+@keyframes signal-arrive { from { opacity:0; scale:.7; } 50% { opacity:1; scale:1.12; } }

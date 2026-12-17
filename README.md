@@ -4,14 +4,14 @@
 
 **成都理工大学宜宾校区 · Windows 校园网助手**
 
-[![最新版本](https://img.shields.io/github/v/release/PowerT-0704/We1Link?style=flat-square&label=Release&color=0c947e)](https://github.com/PowerT-0704/We1Link/releases/latest)
+[![最新稳定版](https://img.shields.io/github/v/release/PowerT-0704/We1Link?style=flat-square&label=Stable&color=0c947e)](https://github.com/PowerT-0704/We1Link/releases/latest)
 [![累计下载](https://img.shields.io/github/downloads/PowerT-0704/We1Link/total?style=flat-square&label=Downloads&color=168d9a)](https://github.com/PowerT-0704/We1Link/releases)
 [![GitHub Stars](https://img.shields.io/github/stars/PowerT-0704/We1Link?style=flat-square&label=Stars&color=e3a03e)](https://github.com/PowerT-0704/We1Link/stargazers)
-[![Windows x64](https://img.shields.io/badge/Windows-x64-3976c1?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/tag/v1.1.1)
-[![v1.1.1 构建校验](https://img.shields.io/badge/v1.1.1-SHA--256-347f91?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/download/v1.1.1/We1Link-Setup-1.1.1.exe.sha256)
+[![Windows x64](https://img.shields.io/badge/Windows-x64-3976c1?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/tag/v1.2.0)
+[![v1.2.0 预发布校验](https://img.shields.io/badge/v1.2.0-SHA--256-347f91?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/download/v1.2.0/We1Link-Setup-1.2.0.exe.sha256)
 [![MIT 许可](https://img.shields.io/badge/License-MIT-657a99?style=flat-square)](LICENSE)
 
-[**📥 下载 Windows x64**](https://github.com/PowerT-0704/We1Link/releases/download/v1.1.1/We1Link-Setup-1.1.1.exe)　·　[**版本更新**](CHANGELOG.md)　·　[**使用指南**](docs/usage.md)　·　[**问题反馈**](https://github.com/PowerT-0704/We1Link/issues)　·　[**作者主页**](https://github.com/PowerT-0704)
+[**📥 试用 v1.2.0 · Windows x64**](https://github.com/PowerT-0704/We1Link/releases/download/v1.2.0/We1Link-Setup-1.2.0.exe)　·　[**版本更新**](CHANGELOG.md)　·　[**使用指南**](docs/usage.md)　·　[**开发路线**](Roadmap.md)　·　[**问题反馈**](https://github.com/PowerT-0704/We1Link/issues)　·　[**作者主页**](https://github.com/PowerT-0704)
 
 </div>
 
@@ -19,19 +19,19 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/gradient-dark.webp" />
-    <img src="docs/gallery/gradient-light.webp" width="100%" alt="现代渐变主题的连接概览，宜宾江景下方显示网络类型、在线设备和连接偏好" />
+    <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/glass-dark.webp" />
+    <img src="docs/gallery/glass-light.webp" width="100%" alt="玻璃拟态主题的连接概览，江面、远山和小恐龙下方显示认证状态与连接偏好" />
   </picture>
   <br />
-  <sub>现代渐变 · 宜宾江景　｜　页面截图使用隔离的示例数据</sub>
+  <sub>玻璃拟态 · 江雾晨光　｜　页面截图使用隔离的示例数据</sub>
 </p>
 
-> **v1.1.1 · 两种公告，一处查看**　点击 Windows 通知即可阅读校方或开发者公告。正在上课？按 Esc 暂缓阅读，下次回到微连时再看。本次也修复了任务栏误显示 Electron 图标的问题。[查看公告与提醒设置 →](docs/usage.md#notices)
+> **v1.2.0 · 江雾晨光（预发布）**　新增玻璃拟态和多套配色，修复改密后重连仍用旧密码的问题。想继续用稳定版？[下载 v1.1.1](https://github.com/PowerT-0704/We1Link/releases/tag/v1.1.1)。[查看预发布说明](https://github.com/PowerT-0704/We1Link/releases/tag/v1.2.0)
 
 ## 🚀 第一次连接
 
-1. **下载安装。** 选择 [We1Link-Setup-1.1.1.exe](https://github.com/PowerT-0704/We1Link/releases/download/v1.1.1/We1Link-Setup-1.1.1.exe)。安装包未签名，请先[核对 SHA-256](docs/usage.md#verify)。
-2. **接入校园网。** 插入宿舍网线，或在 Windows 中连接校园 Wi-Fi。首次启动请阅读隐私说明，勾选参与在线守护统计后进入下一步。之后可在设置中退出统计。
+1. **下载安装。** 若要试用预发布版，请从系统托盘退出旧版，再运行 [We1Link-Setup-1.2.0.exe](https://github.com/PowerT-0704/We1Link/releases/download/v1.2.0/We1Link-Setup-1.2.0.exe)。安装包未签名，请先[核对 SHA-256](docs/usage.md#verify)。
+2. **接入校园网。** 插入宿舍网线，或在 Windows 中连接校园 Wi-Fi。新用户需阅读隐私说明、选择统计范围并勾选参与在线守护统计，之后可在设置中退出。[了解两种统计范围 →](docs/usage.md#privacy)
 3. **填写账号。** 选择外观，输入学号、密码及运营商。已带 `@cm`、`@cu` 或 `@ct` 的账号可以直接粘贴。保存后点击「连接校园网」，首次使用宿舍网络时请核对并确认网络。
 
 > 想在开机后自动联网？先在前台成功连接一次，再打开「开机自启动」和「启动后自动连接」。[查看设置步骤与常见问题 →](docs/usage.md#auto)
@@ -49,13 +49,13 @@
 
 ## 🎨 四套外观，选你喜欢的那一套
 
-在「应用设置 → 界面外观」随时切换。经典、新拟态和现代渐变分别记住浅色、深色或跟随系统的偏好。点击缩略图可看大图。
+在「应用设置 → 界面外观」里切换主题和配色。新安装和原经典主题默认使用新拟态。新拟态、现代渐变和玻璃拟态分别记住浅色、深色或跟随系统的选择。点击缩略图可查看大图。
 
-| [![液态玻璃主题](docs/gallery/liquid-light.webp)](docs/gallery/liquid-light.webp) | [![经典主题](docs/gallery/classic-light.webp)](docs/gallery/classic-light.webp) |
+| [![新拟态雾霾蓝](docs/gallery/neumorphic-light.webp)](docs/gallery/neumorphic-light.webp) | [![玻璃拟态夜景](docs/gallery/glass-dark.webp)](docs/gallery/glass-dark.webp) |
 | :---: | :---: |
-| **液态玻璃 · 默认**<br>侧栏与顶栏透出桌面底色 | **经典 · 浅色**<br>白底、细线与薄荷绿 |
-| [![新拟态深色主题](docs/gallery/neumorphic-dark.webp)](docs/gallery/neumorphic-dark.webp) | [![现代渐变深色主题](docs/gallery/gradient-dark.webp)](docs/gallery/gradient-dark.webp) |
-| **新拟态 · 深色**<br>雾蓝色面板与柔和阴影 | **现代渐变 · 深色**<br>江面、双塔桥与夜色 |
+| **新拟态 · 默认**<br>雾霾蓝、[樱花粉](docs/gallery/neumorphic-pink-dark.webp)和香芋紫 | **玻璃拟态 · 夜色**<br>隔着磨砂面板看[清晨的江面](docs/gallery/glass-light.webp) |
+| [![现代渐变深色主题](docs/gallery/gradient-dark.webp)](docs/gallery/gradient-dark.webp) | [![液态玻璃主题](docs/gallery/liquid-light.webp)](docs/gallery/liquid-light.webp) |
+| **现代渐变 · 深色**<br>江面与双塔桥，也可以切换到[浅色](docs/gallery/gradient-light.webp) | **液态玻璃 · 冰川银蓝**<br>侧栏和顶栏透出桌面底色 |
 
 <sub>液态玻璃截图使用浅色背景展示透明区域。实际呈现取决于 Windows 版本和桌面背景。</sub>
 
@@ -66,12 +66,12 @@
   <img src="docs/gallery/dinosaur.svg" width="100%" alt="小恐龙的四种状态，从左到右为正在连接、认证成功、恢复连接和夜间节能" />
 </picture>
 
-连接成功时，它会跳起来。断线恢复时，它会探头张望。偏爱安静的界面，可以在应用设置中把角色切换为「简约」「静态」或「关闭」。
+小恐龙默认使用「生动」，升级时保留已保存的选择。连接成功时，它会跳起来。断线恢复时，它会探头张望。偏爱安静的界面，可以在应用设置中把角色切换为「简约」「静态」或「关闭」。
 
 ## 🔐 账号与隐私
 
 - **校园网认证**　账号和密码用于校方认证。校方门户使用 HTTP，只在确认接入可信校园网后提交。学号和已记住的网络保存在本机。
-- **在线守护统计**　参与后，守护已记住的校园网时约每两分钟向 `w3f7.cn` 发送一次随机安装标识。服务端可见请求 IP。在「应用设置 → 隐私与统计」退出后停止上报，校园网认证仍可使用。查询在线人数和读取公告仍会访问服务。
+- **在线守护统计**　参与后，在已核实的校园网连接上按[所选范围](docs/usage.md#privacy)约每两分钟向 `w3f7.cn` 发送一次随机安装标识。服务端可见请求 IP。在「应用设置 → 隐私与统计」退出后停止上报，校园网认证仍可使用。查询在线人数和读取公告仍会访问服务。
 - **反馈问题**　可在消息中心留言，或在 [Issues](https://github.com/PowerT-0704/We1Link/issues) 描述问题。请先遮挡姓名、学号、地址和会话信息，勿上传密码、原始抓包或未经检查的诊断文件。
 
 ## 🛠️ 在本机运行

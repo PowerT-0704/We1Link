@@ -16,12 +16,12 @@ import { useAnnouncements, useNoticeReminders } from './Announcements';
 import guardInterval from '../electron/guard-interval.json';
 import { GlassTopbar, Sidebar, tabs } from './Sidebar';
 import type { Tab } from './Sidebar';
-import type { AccountConnectInput, FeedbackCategory, FeedbackDraft, LogEntry, MyFeedback, OnlinePresence, OnlineSettings, Settings, Snapshot } from './types';
+import type { AccountConnectInput, FeedbackCategory, FeedbackDraft, LogEntry, MyFeedback, OnlinePresence, OnlineSettings, PresenceScope, Settings, Snapshot } from './types';
 import { firstRelease, journalEntries } from './journal';
 import { author, build } from '../package.json';
 import { Dinosaur, useDinosaur } from './Dinosaur';
-import { RiverArtwork } from './RiverArtwork';
-import { AppearancePicker, styles } from './AppearancePicker';
+import { RiverArtwork, MistArtwork } from './RiverArtwork';
+import { AppearancePicker, PalettePicker, styles } from './AppearancePicker';
 
 const statusLabels = { idle: '等待连接', checking: '正在检测', connecting: '正在连接', connected: '已登录校园网', disconnecting: '正在注销', error: '连接需要处理' };
 const levelLabels = { info: '信息', success: '成功', warning: '提醒', error: '错误' };
@@ -35,8 +35,18 @@ const errorMessage = (error: unknown) => error instanceof Error ? error.message.
 const shortText = (value: string) => value.trimEnd().replace(/。$/, '');
 const timeLabel = (value: string) => new Date(value).toLocaleTimeString('zh-CN', { hour12: false });
 const dateTimeLabel = (value?: string) => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '';
-const onlineReportLabels = { inactive: '当前未上报', waiting: '等待首次上报', reported: '', retrying: '上报暂未成功，正在重试' };
+function onlineReportLabel(settings: OnlineSettings, snapshot: Snapshot) {
+  if (!settings.participating) return '本机未参与统计';
+  if (!settings.configured) return '统计服务未配置';
+  if (settings.reportStatus !== 'inactive') return {
+    waiting: '等待本次登录首次上报', reported: '本机已上报', retrying: '上报暂未成功，正在重试', disabled: '服务器未开放统计',
+  }[settings.reportStatus];
+  if (snapshot.network?.forgotten) return '已移除此网络，停止上报';
+  if (!snapshot.network?.trusted || snapshot.connection.status !== 'connected') return '等待核实校园网登录状态';
+  return settings.presenceScope === 'guard' ? '等待守护开启' : '当前未上报';
+}
 const PRESENCE_REFRESH_INTERVAL = 20_000;
+const PRESENCE_MAX_AGE = 5 * 60_000;
 function Toggle({ checked, onChange, disabled, label }: { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean; label: string }) {
   return <button className={`toggle ${checked ? 'on' : ''}`} type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)}><span /></button>;
 }
@@ -60,7 +70,7 @@ function Modal({ titleId, children, onClose, small = false, busy = false, error,
 const feedbackCategories: Record<FeedbackCategory, string> = { connection: '连接问题', bug: '软件问题', suggestion: '功能建议', other: '其他留言' };
 const communityTime = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Shanghai' });
 
-function FeedbackDialog({ open, onClose, onDraftChange }: { open: boolean; onClose: () => void; onDraftChange: (hasDraft: boolean) => void }) {
+function FeedbackDialog({ open, foreground, onClose, onDraftChange }: { open: boolean; foreground: boolean; onClose: () => void; onDraftChange: (hasDraft: boolean) => void }) {
   const [category, setCategory] = useState<FeedbackCategory>('connection');
   const [text, setText] = useState('');
   const [error, setError] = useState('');
@@ -73,15 +83,24 @@ function FeedbackDialog({ open, onClose, onDraftChange }: { open: boolean; onClo
   const [listError, setListError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const lastAttempt = useRef<FeedbackDraft | null>(null);
+  const nextStatusAt = useRef(0);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || !foreground || view !== 'write' || sending) return;
     let current = true;
-    const update = () => { void api.getFeedbackStatus().then(value => { if (current) setAccepting(value); }).catch(() => {}); };
-    update();
-    const timer = window.setInterval(update, 30_000);
-    return () => { current = false; window.clearInterval(timer); };
-  }, [open]);
+    let timer: number;
+    const update = () => {
+      void api.getFeedbackStatus().then(value => {
+        if (current) setAccepting(value);
+      }).catch(() => { /* Keep the last known status and permit a manual submission. */ }).finally(() => {
+        if (!current) return;
+        nextStatusAt.current = Date.now() + 30_000;
+        timer = window.setTimeout(update, 30_000);
+      });
+    };
+    timer = window.setTimeout(update, Math.max(0, nextStatusAt.current - Date.now()));
+    return () => { current = false; window.clearTimeout(timer); };
+  }, [open, foreground, view, sending]);
 
   useEffect(() => {
     if (!open || view !== 'mine') return;
@@ -134,7 +153,6 @@ function FeedbackDialog({ open, onClose, onDraftChange }: { open: boolean; onClo
     setReceipt('');
     setView('write');
     setPage(1);
-    setAccepting(null);
     onClose();
   }
 
@@ -268,8 +286,8 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
   const [manageShowPassword, setManageShowPassword] = useState(false);
   const [manageRemember, setManageRemember] = useState(true);
   const [efficiencyPending, setEfficiencyPending] = useState(false);
-  const [onlineSettings, setOnlineSettings] = useState<OnlineSettings | null>(null);
-  const [onlinePresence, setOnlinePresence] = useState<OnlinePresence | null>(null);
+  const [onlineSettings, setOnlineSettings] = useState<OnlineSettings | null>();
+  const [presenceResult, setOnlinePresence] = useState<OnlinePresence | null>(null);
   const [onlineForeground, setOnlineForeground] = useState<boolean | null>(null);
   const [savingParticipation, setSavingParticipation] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -313,40 +331,51 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
   useEffect(() => {
     let active = true;
     const unsubscribe = api.onOnlineForeground(setOnlineForeground);
-    void api.getOnlineSettings().then(value => { if (active) setOnlineSettings(value); }).catch(() => {});
+    void api.getOnlineSettings().then(value => {
+      if (!active) return;
+      setOnlineForeground(previous => previous ?? value.foreground ?? document.hasFocus());
+      if (value.cachedPresence) setOnlinePresence(value.cachedPresence);
+      setOnlineSettings(value);
+    }).catch(() => { if (active) setOnlineSettings(null); });
     return () => { active = false; unsubscribe(); };
   }, []);
+  const snapshotReady = snapshot !== null;
+  const presenceSession = snapshot?.portalSessionId;
   useEffect(() => {
-    if (!onlineSettings?.configured || (tab !== 'overview' && tab !== 'messages') || onlineForeground === false) return;
+    if (!snapshotReady) return;
+    setOnlinePresence(previous => previous?.sessionId === presenceSession ? previous : null);
+    if (!onlineSettings?.configured || tab !== 'overview' || !onlineForeground) return;
     let active = true;
     let timer: number | undefined;
-    let retried = false;
-    const queueRefresh = (failed: boolean) => {
-      const soon = failed && !retried;
-      retried = failed;
-      timer = window.setTimeout(refresh, soon ? 2000 : PRESENCE_REFRESH_INTERVAL + Math.floor(Math.random() * 2_000));
+    let revision = 0;
+    const receive = (value: OnlinePresence | null) => {
+      if (!active || (value && (value.revision ?? 0) < revision)) return;
+      if (!value || value.sessionId !== presenceSession) {
+        // A focus transition can return null. The last aggregate remains valid.
+        if (timer === undefined) timer = window.setTimeout(refresh, 2_000);
+        return;
+      }
+      window.clearTimeout(timer);
+      revision = value.revision ?? 0;
+      setOnlinePresence(previous => previous?.sessionId === presenceSession && (previous?.revision ?? 0) > (value.revision ?? 0) ? previous : value);
+      const delay = value.refreshAt === undefined ? PRESENCE_REFRESH_INTERVAL : value.refreshAt - Date.now();
+      timer = window.setTimeout(refresh, Math.max(100, delay) + Math.floor(Math.random() * 1_000));
     };
     const refresh = () => {
-      void api.getOnlinePresence().then(value => {
-        if (!active) return;
-        setOnlinePresence(value ?? { status: 'unavailable' });
-        queueRefresh(!value || value.status === 'unavailable');
-      }).catch(() => {
-        if (!active) return;
-        setOnlinePresence({ status: 'unavailable' });
-        queueRefresh(true);
-      });
+      timer = undefined;
+      void api.getOnlinePresence().catch(() => null).then(receive);
     };
-    setOnlinePresence(null);
+    const unsubscribe = api.onOnlinePresence(receive);
     refresh();
     return () => {
       active = false;
+      unsubscribe();
       window.clearTimeout(timer);
     };
-  }, [onlineSettings?.configured, tab, onlineForeground, snapshot?.portalSessionId]);
+  }, [snapshotReady, onlineSettings?.configured, tab, onlineForeground, presenceSession]);
 
   useEffect(() => {
-    if (!onlineSettings?.configured || tab !== 'settings' || savingParticipation) return;
+    if (!onlineSettings?.configured || !onlineForeground || tab !== 'settings' || savingParticipation) return;
     let active = true;
     const refreshDiagnostics = () => {
       if (document.hidden) return;
@@ -362,11 +391,11 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
       active = false;
       window.clearInterval(timer);
     };
-  }, [onlineSettings?.configured, tab, savingParticipation]);
+  }, [onlineSettings?.configured, onlineForeground, tab, savingParticipation]);
 
-  async function setParticipation(enabled: boolean) {
+  async function setParticipation(enabled: boolean, scope: PresenceScope) {
     setSavingParticipation(true);
-    try { setOnlineSettings(await api.setOnlineParticipation(enabled)); }
+    try { setOnlineSettings(await api.setOnlineParticipation(enabled, scope)); }
     catch (failure) { setToast({ message: errorMessage(failure), error: true }); }
     finally { setSavingParticipation(false); }
   }
@@ -374,7 +403,7 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
   const portalSession = snapshot?.portalSessionId;
   const { overview: portalOverview, refreshing: portalRefreshing, refresh: refreshPortal } = usePortalOverview(portalSession);
   const windowsDesktop = snapshot?.app.platform === 'win32';
-  const { notices, unreadIds, acknowledge } = useAnnouncements(Boolean(onlineSettings?.configured), tab === 'overview' || tab === 'messages');
+  const { notices, unreadIds, acknowledge } = useAnnouncements(Boolean(onlineSettings?.configured), Boolean(onlineForeground) && (tab === 'overview' || tab === 'messages'));
   const school = useSchool();
   const { pending, unreadCount } = useNoticeReminders();
   const noticeBlocked = busy || manageOpen || accountSwitchOpen || feedbackOpen || help || inspectedLog ||
@@ -505,7 +534,8 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
     const next = await action(() => api.savePreferences({ ...snapshot.preferences, ...patch }));
     if (next) setSnapshot(next);
   }
-  if (!snapshot) return <div className="loading-screen"><div className="brand-icon"><Wifi /></div><h2>微连 We1Link</h2><p>{toast?.message ?? '正在准备你的校园连接…'}</p>{!toast && <LoaderCircle className="spin" />}</div>;
+  // Both are local IPC reads. Restore the cached count with the first workspace frame.
+  if (!snapshot || onlineSettings === undefined) return <div className="loading-screen"><div className="brand-icon"><Wifi /></div><h2>微连 We1Link</h2><p>{toast?.message ?? '正在准备你的校园连接…'}</p>{!toast && <LoaderCircle className="spin" />}</div>;
   const profile = snapshot.profiles.find(item => item.id === profileId);
   const prefs = snapshot.preferences;
   const openPortal = () => void action(() => api.openPortal(profileId));
@@ -559,7 +589,14 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
   const linkLabel = ({ 'dorm-wired': '宿舍有线', 'dorm-wifi': '宿舍无线', free: '免费校园网', unknown: '等待识别' })[network?.access ?? 'unknown'];
   const localIpv4 = portalOverview?.localAddress;
   const deviceSummary = portalRefreshing ? '正在读取' : portalOverview?.status === 'ready' && portalOverview.deviceCount !== null ? portalOverview.deviceCount + ' 台' : portalSession && !portalOverview ? '正在读取' : connected ? '暂无法读取' : '待认证';
-  const presenceSummary = onlinePresence?.status === 'ready' ? '正在守护' + onlinePresence.count.toLocaleString('zh-CN') + '个恐龙宝宝的校园网' : onlinePresence?.status === 'disabled' ? '在线统计暂未开放' : onlinePresence ? '在线人数暂时无法获取' : '正在查询在线人数…';
+  // Validate both the restored cache and live reads during render, before effects run.
+  const onlinePresence = presenceResult && presenceResult.sessionId === presenceSession &&
+    (presenceResult.updatedAt === undefined || Date.now() - presenceResult.updatedAt < PRESENCE_MAX_AGE) ? presenceResult : null;
+  const presenceSummary = onlinePresence?.status === 'ready'
+    ? onlinePresence.stale && onlinePresence.updatedAt
+      ? '上次更新 ' + timeLabel(new Date(onlinePresence.updatedAt).toISOString()) + ' · ' + onlinePresence.count.toLocaleString('zh-CN') + ' 台'
+      : '正在守护' + onlinePresence.count.toLocaleString('zh-CN') + '个恐龙宝宝的校园网'
+    : onlinePresence?.status === 'disabled' ? '在线统计暂未开放' : onlinePresence ? '在线人数暂时无法获取' : '正在查询在线人数…';
   const connectionMedium = [linkLabel, localIpv4 ?? snapshot.connection.ip].filter(Boolean).join(' · ') || 'Wi-Fi / 有线网络';
   const networkStateLabels = {
     candidate: '疑似校园网',
@@ -650,7 +687,8 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
     <div className="card-heading"><div className="section-title"><span className="icon-tile"><Palette size={20} /></span><div><h2 id="appearance-title">界面外观</h2><p>选择适合自己的校园网络空间</p></div></div><span className={`badge ${liquidGlass ? 'subtle' : 'neutral'}`}>{styles[appearance]}</span></div>
     <AppearancePicker value={appearance} disabled={busy} prefs={prefs} onChange={value => void changeAppearance(value)} />
     {liquidGlass && <p className="glass-description">{glassHint}</p>}
-    {!liquidGlass && <div className="settings-row"><div><strong>明暗配色</strong><p>为{styles[appearance]}单独记住配色</p></div><select className="settings-select" aria-label="明暗配色" value={prefs[palette]} onChange={e => void prefer({ [palette]: e.target.value as Preferences["theme"] })}><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div>}
+    {!liquidGlass && <div className="settings-row"><div><strong>明暗配色</strong><p>为{styles[appearance]}单独记住配色</p></div><select className="settings-select" aria-label="明暗配色" disabled={busy} value={prefs[palette]} onChange={e => void prefer({ [palette]: e.target.value as Preferences["theme"] })}><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div>}
+    {!liquidGlass && <PalettePicker appearance={appearance} prefs={prefs} disabled={busy} onChange={patch => void prefer(patch)} />}
     <div className="settings-row"><div><strong>角色表现</strong><p>{prefs.characterMode === "expressive" ? "试试把鼠标移到小恐龙身上，点它打个招呼" : prefs.characterMode === "simple" ? "关键状态动作和偶尔眨眼" : prefs.characterMode === "static" ? "保留角色，使用静态姿态" : "保留品牌图标和 Wi-Fi 轨道"}</p></div>
       <div className="mascot-option">{mascot("online", true)}<select className="settings-select" aria-label="角色表现" value={prefs.characterMode} onChange={e => void prefer({ characterMode: e.target.value as Preferences["characterMode"] })}>
         <option value="expressive">生动</option><option value="simple">简约</option><option value="static">静态</option><option value="off">关闭</option>
@@ -665,7 +703,7 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
     <div className="main-shell">
       {liquidGlass && <GlassTopbar acrylic={snapshot.app.windowGlass} />}
       <header className="titlebar"><div className="breadcrumb"><span>工作空间</span><ChevronRight size={13} /><strong>{activeTab.label}</strong></div><div className="titlebar-right"><span className={`system-status ${connected ? 'is-online' : ''}`}><span />{`${platformName} 客户端`}</span><span className="titlebar-separator" /><div className="window-controls"><button title="最小化" aria-label="最小化" onClick={() => void api.windowAction('minimize')}><Minus size={15} /></button><button title="最大化或还原" aria-label="最大化或还原" onClick={() => void api.windowAction('maximize')}><Square size={12} /></button><button className="window-close" title="关闭窗口" aria-label="关闭窗口" onClick={() => void api.windowAction('close')}><X size={16} /></button></div></div></header>
-      <main>
+      <main data-page={tab}>
         <div className={tab === 'overview' ? 'page-heading overview-heading' : 'page-heading'}>
           <div><div className="eyebrow">{tab === 'overview' ? 'STAY CONNECTED. STAY INSPIRED.' : tab === 'network' ? 'YOUR NETWORK, YOUR WAY.' : tab === 'messages' ? 'STAY IN THE LOOP.' : tab === 'logs' ? 'EVERY CONNECTION, IN SIGHT.' : tab === 'journal' ? 'THE JOURNEY SO FAR.' : 'MAKE YOURSELF AT HOME.'}</div>
             <h1>{tab === 'overview' ? '校园生活，即刻在线' : activeTab.label}<span className="heading-dot">.</span></h1>
@@ -688,13 +726,14 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
           <div className="heading-actions">{tab === 'overview' ? <button className="button secondary small" disabled={inProgress || !profile} onClick={() => void checkNetwork()}><RefreshCw size={15} className={state === 'checking' || snapshot.connection.refreshing ? 'spin' : ''} />检测网络</button> : tab === 'logs' ? <button className="button secondary small" onClick={() => void action(() => api.exportDiagnostics())}><ArrowDownToLine size={14}/>导出诊断包</button> : tab === 'messages' ? <button className="button secondary small" onClick={() => setFeedbackOpen(true)}><MessageSquareText size={15}/>留言与回复</button> : null}</div>
         </div>
         {tab === 'overview' && <>
-          {appearance !== 'gradient' && onlineSettings?.configured && <p className="presence-summary" role="status"><Radio size={15} />{presenceSummary}</p>}
+          {appearance !== 'gradient' && onlineSettings?.configured && <p className="presence-summary" role="status" title="合计参与统计的新旧版微连，同一安装只计一次"><Radio size={15} />{presenceSummary}</p>}
           <section className={`connection-banner ${connected ? 'connected' : ''}`} aria-label="网络状态" data-phase={recovery || state}>
             {appearance === 'gradient' && <RiverArtwork/>}
+            {appearance === 'glass' && <MistArtwork/>}
             <div className="banner-content">
               <div className="banner-statuses">
                 <div className="badge status-badge"><span className={`status-dot ${inProgress ? 'pulse' : ''}`} />{recovery ? recoveryTitle : statusLabels[state]}</div>
-                {onlinePresence && <div className="badge status-badge" role="status"><span className="status-dot" />{onlinePresence.status === 'unavailable' ? '反馈服务器暂不可用' : '反馈服务器已连接'}</div>}
+                {onlinePresence && <div className="badge status-badge" role="status"><span className="status-dot" />{onlinePresence.status === 'unavailable' ? '在线统计暂不可用' : onlinePresence.stale ? '在线统计同步中' : '反馈服务器已连接'}</div>}
               </div>
               <h2>{recovery ? recoveryTitle : connected ? (portalOverview?.status === 'ready' && portalOverview.name ? portalGreeting(portalOverview.name) : '已就绪，探索更大的世界') : state === 'error' ? '别着急，再检查一下连接' : state === 'checking' ? '正在检查校园网登录状态' : state === 'disconnecting' ? '正在注销校园网' : state === 'connecting' ? '正在为你建立连接' : '下一站，畅快的校园生活'}</h2><p>{recovery ? (recovery === 'reconnecting' ? '已确认认证中断，正在尝试恢复' : '正在复核当前校园网的认证状态') : shortText(snapshot.connection.message || '连接校园网络后，使用你的账号完成认证')}</p><div className="banner-meta"><span><ShieldCheck size={14} />本地管理 · 安心连接</span><i /><span><EthernetPort size={14} />{connectionMedium}</span></div>
             </div>{appearance === 'neumorphic' ? <div className="signal-console">{signal}</div> : signal}
@@ -703,7 +742,7 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
           {appearance === 'gradient' && <div className="stats-strip">
             <div><EthernetPort/><div><span>网络类型</span><strong>{linkLabel}</strong></div></div>
             <div><Monitor/><div><span>在线设备</span><strong>{deviceSummary}</strong></div></div>
-            <div><Radio/><div><span>在线守护</span><strong className="presence-summary" role="status">{onlineSettings?.configured ? presenceSummary : "统计服务未启用"}</strong></div></div>
+            <div><Radio/><div><span>在线守护</span><strong className="presence-summary" role="status" title="合计参与统计的新旧版微连，同一安装只计一次">{!onlineSettings ? '统计服务暂不可用' : onlineSettings.configured ? presenceSummary : '统计服务未启用'}</strong></div></div>
           </div>}
           <div className="overview-grid">
             <section className={`card account-card ${canDisconnect ? 'session-card' : ''}`} aria-label={canDisconnect ? '校园网会话' : '校园网认证'}>
@@ -780,7 +819,7 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
                   {(snapshot.credentialStatus.needsRetry || (snapshot.credentialStatus.storage === 'session' && snapshot.app.secureStorage)) && <button type="button" className="button secondary small" disabled={busy} onClick={() => void retrySavedCredentials()}><RefreshCw size={14} />{snapshot.credentialStatus.storage === 'encrypted' ? '重试读取已保存密码' : '加密保存本次密码'}</button>}
                   <button type="button" className="button primary small" disabled={busy} onClick={openManager}><KeyRound size={14} />管理账号密码</button>
                   {profile && <button type="button" className="button secondary small" disabled={inProgress} onClick={openAccountSwitcher}>切换账号<ChevronRight size={14} /></button>}
-                  <button type="button" className="button secondary small" disabled={inProgress || (!snapshot.credentialStatus.available && !snapshot.credentialStatus.needsRetry)} onClick={() => void action(async () => { if (!window.confirm("清除微连保存的所有校园网密码并关闭自动连接？")) return; const value = await api.clearCredentials(); setSnapshot(value); setPassword(''); setRemember(false); })}><Trash2 size={14} />清除密码</button>
+                  <button type="button" className="button secondary small" disabled={inProgress || (!snapshot.credentialStatus.available && !snapshot.credentialStatus.needsRetry && !snapshot.selectedAccount?.credentialStatus.available && !snapshot.savedAccounts?.some(item => item.encrypted))} onClick={() => void action(async () => { if (!window.confirm("清除微连保存的所有校园网密码并关闭自动连接？")) return; const value = await api.clearCredentials(); setSnapshot(value); setPassword(''); setRemember(false); })}><Trash2 size={14} />清除密码</button>
                 </div>
               </div>
             </div>
@@ -846,13 +885,19 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
           <section className="card settings-card"><div className="card-heading"><div className="section-title"><span className="icon-tile"><ShieldCheck size={20}/></span><h2>隐私与统计</h2></div></div>
             <div className="settings-row"><div><strong>隐藏部分学号</strong><p>仅影响本机界面中的账号显示</p></div><Toggle label="隐藏部分学号" checked={snapshot.settings.accountVisibility === "masked"} onChange={() => void toggleAccountVisibility()}/></div>
             <PrivacyDetails />
-            {onlineSettings && <div className="settings-row"><div>
+            {onlineSettings && <><div className="settings-row"><div>
               <strong>参与在线统计</strong>
-              <p>守护中约每 2 分钟发送随机安装标识，用于设备去重。关闭后停止上报，已有在线记录在 5 分钟内过期</p>
-              <p role="status">{onlineReportLabels[onlineSettings.reportStatus]}{onlineSettings.lastReportedAt && <>
-                {onlineSettings.reportStatus !== 'reported' && ' · '}最近成功上报 <time dateTime={onlineSettings.lastReportedAt}>{dateTimeLabel(onlineSettings.lastReportedAt)}</time>
+              <p>约每 2 分钟发送随机安装标识，同一安装只计一次。关闭即停止上报，已有记录在 5 分钟内过期</p>
+              <p role="status">{onlineReportLabel(onlineSettings, snapshot)}{onlineSettings.lastReportedAt && <>
+                {' · '}最近成功上报 <time dateTime={onlineSettings.lastReportedAt}>{dateTimeLabel(onlineSettings.lastReportedAt)}</time>
               </>}</p>
-            </div><Toggle label="参与在线统计" checked={onlineSettings.participating} disabled={savingParticipation} onChange={value => void setParticipation(value)} /></div>}
+            </div><Toggle label="参与在线统计" checked={onlineSettings.participating} disabled={savingParticipation} onChange={value => void setParticipation(value, onlineSettings.presenceScope)} /></div>
+            <div className="settings-row"><div><strong>统计范围</strong>
+              <p>仅限已核实登录的校园 Wi-Fi 和有线网络。选择「登录期间」后，即使守护关闭或暂停也会上报</p>
+            </div><select className="settings-select" aria-label="统计范围" value={onlineSettings.presenceScope} disabled={savingParticipation}
+              onChange={event => void setParticipation(onlineSettings.participating, event.target.value as PresenceScope)}>
+              <option value="guard">仅守护时</option><option value="authenticated">登录期间</option>
+            </select></div></>}
           </section>
           <section className="about-card"><div className="brand-icon"><img src="./brand.svg" alt=""/></div><div><h2>微连 We1Link</h2><p>面向成都理工大学（宜宾校区）的校园网连接工具 · v{snapshot.app.version}</p><p className="about-detail">{snapshot.app.packaged ? `${platformName} 安装版` : '开发模式'} · 作者 {author} · MIT License</p></div><button className="text-button" onClick={() => setHelp(true)}>使用帮助<ArrowRight size={15} /></button></section></div>}
 
@@ -861,7 +906,7 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
     </div>
 
     {toast && <div className={`toast ${toast.error ? 'error' : ''}`} role="alert">{toast.error ? <CircleHelp size={19} /> : <Check size={19} />}<span>{shortText(toast.message)}</span><button aria-label="关闭提示" onClick={() => setToast(null)}><X size={16} /></button></div>}
-    <FeedbackDialog open={feedbackOpen} onClose={() => setFeedbackOpen(false)} onDraftChange={setFeedbackHasDraft} />
+    <FeedbackDialog open={feedbackOpen} foreground={Boolean(onlineForeground)} onClose={() => setFeedbackOpen(false)} onDraftChange={setFeedbackHasDraft} />
     {pending && noticeDialog && <Modal key={pending.keys[0]} titleId="announcement-dialog-title" onClose={deferNotices} className="notice-reader">
       <header className="notice-source">
         <span className="notice-emblem">{'source' in noticeDialog ? <GraduationCap size={22}/> : <Megaphone size={20}/>}</span>

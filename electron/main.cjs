@@ -112,17 +112,17 @@ function registerIpc() {
     if (!win.isVisible() || win.isMinimized()) throw new Error('请在连接概览查看在线设备。');
     return openOnlineDevices(service, id, url => shell.openExternal(url));
   });
-  handle('getOnlineSettings', () => online.settings());
-  handle('setOnlineParticipation', enabled => {
-    service.setPresenceChoice(enabled);
-    return online.applyParticipation(enabled);
+  handle('getOnlineSettings', () => ({ ...online.settings(), foreground: isMainWindowForeground(), cachedPresence: online.presenceSnapshot() }));
+  handle('setOnlineParticipation', (enabled, scope) => {
+    service.setPresenceChoice(enabled, scope);
+    return online.applyParticipation(enabled, service.presenceScope);
   });
-  handle('getOnlinePresence', () => isMainWindowForeground() ? online.getPresence() : null);
+  handle('getOnlinePresence', () => isMainWindowForeground() ? online.foregroundPresence() : null);
   handle('sendOnlineFeedback', draft => online.sendFeedback(draft));
   handle('getFeedbackStatus', () => online.feedbackStatus());
   handle('getMyFeedback', page => online.myFeedback(page));
   handle('getAnnouncementState', legacy => announcements?.importHistory(legacy) ?? null);
-  handle('refreshAnnouncements', () => announcements?.refresh());
+  handle('refreshAnnouncements', () => isMainWindowForeground() ? announcements?.refreshIfStale() : undefined);
   handle('acknowledgeAnnouncement', (id, revision) => announcements?.acknowledge(id, revision));
   handle('copyText', text => {
     if (typeof text !== 'string' || Buffer.byteLength(text, 'utf8') > 1024 * 1024) throw new Error('复制内容无效或过长。');
@@ -133,15 +133,11 @@ function registerIpc() {
     const snapshot = service.saveSettings(patch);
     return previousProfile !== service.settings.profileId ? service.checkStatus({ allowWaiting: true }) : snapshot;
   });
-  handle('setAppearance', value => {
-    service.setAppearance(value);
-    applyWindowGlass();
-    return service.publish();
-  });
+  handle('setAppearance', value => service.setAppearance(value, applyWindowGlass));
   handle('setAccountVisibility', value => service.setAccountVisibility(value));
   handle('saveCredentials', input => service.setCredentials(input));
   handle('previewAppearance', appearance => {
-    if (!service.appInfo.needsOnboarding || !['liquid','classic','neumorphic','gradient'].includes(appearance)) throw new Error('当前无法预览外观');
+    if (!service.appInfo.needsOnboarding || !YibinService.supportsAppearance(appearance)) throw new Error('当前无法预览外观');
     previewAppearance = appearance;
     applyWindowGlass();
   });
@@ -391,7 +387,12 @@ else {
     } catch {
       console.warn('微连在线服务地址无效。');
     }
-    online = new OnlineService({ origin, requireConsent: true, directory: app.getPath('userData'), version: app.getVersion(), safeStorage });
+    online = new OnlineService({
+      origin, requireConsent: true, directory: app.getPath('userData'), version: app.getVersion(), safeStorage,
+      onPresence: value => {
+        if (!quitting && isMainWindowForeground()) win.webContents.send('campus:online-presence', value);
+      },
+    });
     const shortcutMessages = checkShortcuts(app, shell);
     const settingsFile = path.join(app.getPath('userData'), 'settings.json');
     const freshInstall = !fs.existsSync(settingsFile);
@@ -484,7 +485,7 @@ else {
       reminders.notify = windowsNotifications({ app, Notification }, token => reminders.activate(token));
       reminders.update('school', school.items.filter(item => !item.read), true);
       reminders.setForeground(isMainWindowForeground());
-      online.applyParticipation(service.presenceConsent === 'accepted');
+      online.applyParticipation(service.presenceConsent === 'accepted', service.presenceScope);
       announcements?.setWindowState(isMainWindowVisible(), isMainWindowForeground());
       const initialSnapshot = service.snapshot();
       online.updateGuard(initialSnapshot);

@@ -9,7 +9,7 @@
   background-image:radial-gradient(ellipse at 15% 4%,color-mix(in srgb,var(--green) 11%,transparent),transparent 54%),
     radial-gradient(ellipse at 97% 97%,#7396db1c,transparent 57%);
 }
-:root[data-appearance=liquid] .welcome-stage { background-color:#f2f7f49e; }
+:root[data-appearance=liquid] .welcome-stage { background-color:#eef5ffbc; }
 :root[data-theme=dark] .welcome-stage { --welcome-link:var(--green-dark); }
 .welcome-dialog[open] {
   --pad:32px;
@@ -49,6 +49,8 @@
 .privacy-line { display:flex; align-items:flex-start; gap:14px; margin-top:20px; }
 .privacy-line>svg { width:36px; height:36px; padding:9px; flex:none; border-radius:11px; background:var(--welcome-tint); color:var(--welcome-link); }
 .privacy-line p { margin-top:4px; }
+.privacy-line h2:has(.welcome-scope) { display:flex; align-items:center; }
+.privacy-line .welcome-scope { width:auto; height:28px; appearance:auto; margin-left:12px; padding:3px 6px; border:1px solid var(--welcome-link); border-radius:7px; color:var(--welcome-link); background:transparent; font-size:12px; cursor:pointer; }
 .privacy-details { color:var(--d-sub,#50675e); font-size:12px; line-height:1.8; }
 .privacy-details summary { display:flex; align-items:center; gap:5px; font-weight:600; cursor:pointer; width:fit-content; color:var(--accent,var(--green-dark)); }
 .privacy-details[open] summary svg { transform:rotate(180deg); }

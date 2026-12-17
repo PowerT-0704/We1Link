@@ -47,7 +47,7 @@ export function useDinosaur(snapshot: Snapshot | null, overview: boolean, welcom
     if (welcomed && oneShot === 'welcome') { setScene(pose); return; }
     setScene(oneShot ?? pose);
     if (oneShot) {
-      const timer = window.setTimeout(() => setScene(pose), 1350);
+      const timer = window.setTimeout(() => setScene(pose), oneShot === 'welcome' ? 1350 : 650);
       return () => window.clearTimeout(timer);
     }
   }, [pose, overview, motion, mode, welcomed]);

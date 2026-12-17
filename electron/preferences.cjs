@@ -3,14 +3,22 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const neumorphicPalettes = ['default', 'pink', 'violet'];
+const fullPalettes = [...neumorphicPalettes, 'mint', 'apricot'];
+
 const defaults = () => ({
-  theme: 'light', neumorphicTheme: 'light', gradientTheme: 'light', characterMode: 'simple', reducedMotion: false, notices: 'system',
+  theme: 'light', neumorphicTheme: 'light', gradientTheme: 'light', glassTheme: 'light',
+  neumorphicPalette: 'default', gradientPalette: 'default', glassPalette: 'default',
+  characterMode: 'expressive', reducedMotion: false, notices: 'system',
   quiet: { enabled: true, weekday: '23:00', weekend: '23:30', wake: '06:30', exceptions: {} },
 });
 
 function validatePreferences(value) {
-  const { theme, neumorphicTheme = theme, gradientTheme = theme, characterMode = 'simple', reducedMotion, notices, quiet } = value || {};
-  if (![theme, neumorphicTheme, gradientTheme].every(mode => ['light', 'dark', 'system'].includes(mode)) ||
+  const { theme, neumorphicTheme = theme, gradientTheme = theme, glassTheme = 'light',
+    neumorphicPalette = 'default', gradientPalette = 'default', glassPalette = 'default',
+    characterMode = 'expressive', reducedMotion, notices, quiet } = value || {};
+  if (![theme, neumorphicTheme, gradientTheme, glassTheme].every(mode => ['light', 'dark', 'system'].includes(mode)) ||
+      !neumorphicPalettes.includes(neumorphicPalette) || !fullPalettes.includes(gradientPalette) || !fullPalettes.includes(glassPalette) ||
       !['expressive', 'simple', 'static', 'off'].includes(characterMode) || typeof reducedMotion !== 'boolean' ||
       !['system', 'app', 'off'].includes(notices) || typeof quiet?.enabled !== 'boolean') throw new Error('偏好选项无效。');
   const { enabled, weekday, weekend, wake, exceptions } = quiet;
@@ -23,7 +31,8 @@ function validatePreferences(value) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0, 10) !== date ||
         !['weekday', 'weekend', 'off'].includes(type)) throw new Error('日期或作息类型无效。');
   }
-  return { theme, neumorphicTheme, gradientTheme, characterMode, reducedMotion, notices, quiet: { enabled, weekday, weekend, wake, exceptions: { ...exceptions } } };
+  return { theme, neumorphicTheme, gradientTheme, glassTheme, neumorphicPalette, gradientPalette, glassPalette,
+    characterMode, reducedMotion, notices, quiet: { enabled, weekday, weekend, wake, exceptions: { ...exceptions } } };
 }
 
 // A post-midnight outage belongs to the preceding evening in Shanghai.
@@ -37,7 +46,7 @@ function isQuiet(quiet, now) {
   return schedule !== 'off' && (time < quiet.wake || time >= quiet[schedule]);
 }
 
-const palettes = { neumorphic: 'neumorphicTheme', gradient: 'gradientTheme' };
+const inheritedModes = { neumorphic: 'neumorphicTheme', gradient: 'gradientTheme' };
 
 class Preferences {
   constructor(directory) {
@@ -45,13 +54,15 @@ class Preferences {
     let stored;
     try {
       stored = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      // Retired colours are accepted only when loading an older local profile.
+      if (['mint', 'apricot'].includes(stored?.neumorphicPalette)) stored.neumorphicPalette = 'default';
       this.value = validatePreferences(stored);
     } catch { stored = {}; this.value = defaults(); }
-    // Missing palettes inherit Classic until the user first selects that surface.
-    this.inherited = new Set(Object.values(palettes).filter(key => !Object.hasOwn(stored, key)));
+    // Older profiles may have only one colour mode. Keep explicit per-surface choices.
+    this.inherited = new Set(Object.values(inheritedModes).filter(key => !Object.hasOwn(stored, key)));
   }
   select(appearance) {
-    this.inherited.delete(palettes[appearance]);
+    this.inherited.delete(inheritedModes[appearance]);
   }
   save(value) {
     const next = validatePreferences(value);

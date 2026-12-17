@@ -1,14 +1,16 @@
 # 微连使用指南
 
-[返回首页](../README.md) · [下载 v1.1.1](https://github.com/PowerT-0704/We1Link/releases/tag/v1.1.1) · [提交问题](https://github.com/PowerT-0704/We1Link/issues)
+[返回首页](../README.md) · [下载 v1.2.0 预发布版](https://github.com/PowerT-0704/We1Link/releases/tag/v1.2.0) · [提交问题](https://github.com/PowerT-0704/We1Link/issues)
 
 <a id="verify"></a>
 ## 下载安装与校验
 
-在 Windows x64 上，将[安装程序](https://github.com/PowerT-0704/We1Link/releases/download/v1.1.1/We1Link-Setup-1.1.1.exe)和[校验文件](https://github.com/PowerT-0704/We1Link/releases/download/v1.1.1/We1Link-Setup-1.1.1.exe.sha256)保存到同一目录。在该目录打开 PowerShell，执行下列命令。
+v1.2.0「江雾晨光」供 Windows x64 用户试用。[稳定版 v1.1.1](https://github.com/PowerT-0704/We1Link/releases/tag/v1.1.1) 仍可下载。请始终使用同一发布页上的安装包和校验文件。
+
+在 Windows x64 上，将[安装程序](https://github.com/PowerT-0704/We1Link/releases/download/v1.2.0/We1Link-Setup-1.2.0.exe)和[校验文件](https://github.com/PowerT-0704/We1Link/releases/download/v1.2.0/We1Link-Setup-1.2.0.exe.sha256)保存到同一目录。在该目录打开 PowerShell，执行下列命令。
 
 ```powershell
-$file = 'We1Link-Setup-1.1.1.exe'
+$file = 'We1Link-Setup-1.2.0.exe'
 $expected = ((Get-Content -LiteralPath "$file.sha256" -Raw) -split '\s+')[0]
 $actual = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
 $actual -eq $expected
@@ -21,11 +23,27 @@ $actual -eq $expected
 ## 连上第一台设备
 
 1. 接入宿舍网线，或在 Windows 选择校园无线网络，例如 `WIFI-STU` 或 `CDUTYB-WEB`。先确认网络可信，学校认证门户使用 HTTP。
-2. 没有已保存账号时会出现引导。新用户需阅读隐私说明并勾选参与在线守护统计，才能进入账号设置。已撤回参与的用户清空账号后仍保留原选择。
+2. 没有已保存账号时会出现引导。新用户需阅读隐私说明、选择[统计范围](#privacy)并勾选参与在线守护统计，才能进入账号设置。已撤回参与的用户清空账号后仍保留原选择。
 3. 选择主题，输入学号、密码和运营商。完整账号可以直接粘贴，只用免费校园网时可不填运营商。通常保留「自动识别」即可。
 4. 点击「保存并开始」，再在连接概览点击「连接校园网」。第一次使用宿舍网络时需要核对并确认。已通过浏览器登录的用户可以点「刷新状态」同步。
 
 保存密码时使用系统加密。若系统加密不可用，可重试或选择「仅本次使用」。退出后不会保留仅本次使用的密码。
+
+<a id="privacy"></a>
+## 选择在线统计范围
+
+校园 Wi-Fi 和有线网络共用统计规则。微连确认校园网已登录后，按当前选择约每两分钟向 w3f7.cn 发送一次随机安装标识，同一安装只计一次。服务端可见请求 IP。
+
+| 选择 | 何时上报 |
+| --- | --- |
+| 仅守护时 | 已登录且守护运行时。关闭或暂停守护后停止。 |
+| 登录期间 | 已登录期间。关闭或暂停守护后仍会上报，须明确选择并同意。 |
+
+在「应用设置 → 隐私与统计」可调整范围、查看最近一次成功上报时间，或关闭参与。退出统计不会关闭校园网认证。升级保留原授权范围与撤回记录。查询人数和读取公告仍需访问开发者服务。
+
+## 切换主题与配色
+
+在「应用设置 → 界面外观」选择新拟态、现代渐变、液态玻璃或玻璃拟态。新拟态提供雾霾蓝、樱花粉和香芋紫，原有绿、杏偏好会回到雾霾蓝。现代渐变和玻璃拟态各有五套配色。可点「恢复原色」重置该主题配色。滚动和缩放期间，玻璃效果会临时简化，操作结束后恢复。
 
 <a id="auto"></a>
 ## 让微连随开机连接

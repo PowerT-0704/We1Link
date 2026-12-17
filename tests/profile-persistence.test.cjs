@@ -39,7 +39,7 @@ test('a failed import preserves memory and disk, permits retry and restores the 
   const create = fixture(t);
   let service = create();
   service.saveSettings({ profileId: cquProfile.id, reconnectIntervalSeconds: 25 });
-  service.setAppearance('classic');
+  service.setAppearance('gradient');
   const profile = parseProfile(exportProfileJson(cquProfile));
   const text = JSON.stringify(profile);
   const before = service.snapshot();
@@ -64,7 +64,7 @@ test('a failed import preserves memory and disk, permits retry and restores the 
   service.dispose();
   service = create();
   assert.equal(service.snapshot().settings.profileId, before.settings.profileId);
-  assert.equal(service.settings.appearance, 'classic');
+  assert.equal(service.settings.appearance, 'gradient');
   assert.equal(service.settings.reconnectIntervalSeconds, 25);
   assert.deepEqual(service.profile(profile.id), profile);
 });

@@ -20,19 +20,75 @@ test('v1.0.1 preferences adopt existing colours without resetting quiet dates or
   const old = { theme:'dark', reducedMotion:true, notices:'off', quiet: { ...defaults().quiet, weekday:'22:10', exceptions:{ '2026-12-31':'weekend' } } };
   fs.writeFileSync(path.join(directory, 'we1link.json'), JSON.stringify(old));
   const preferences = new Preferences(directory);
-  assert.deepEqual(preferences.value, { ...old, characterMode:'simple', gradientTheme:'dark', neumorphicTheme:'dark' });
+  assert.deepEqual(preferences.value, { ...defaults(), ...old, characterMode:'expressive', gradientTheme:'dark', neumorphicTheme:'dark' });
   preferences.select('gradient');
   preferences.save({ ...preferences.value, theme:'system' });
   assert.equal(preferences.value.neumorphicTheme, 'system');
   assert.equal(preferences.value.gradientTheme, 'dark');
   preferences.select('neumorphic');
   preferences.save({ ...preferences.value, theme:'light', characterMode:'expressive' });
-  assert.deepEqual(new Preferences(directory).value, { ...old, theme:'light', characterMode:'expressive', gradientTheme:'dark', neumorphicTheme:'system' });
+  assert.deepEqual(new Preferences(directory).value, { ...defaults(), ...old, theme:'light', characterMode:'expressive', gradientTheme:'dark', neumorphicTheme:'system' });
+});
+
+for (const retired of ['mint','apricot']) {
+  test('loading a retired neumorphic ' + retired + ' palette preserves every other preference', t => {
+    const directory = temporary(t);
+    const file = path.join(directory, 'we1link.json');
+    const old = {
+      theme:'dark', neumorphicTheme:'system', gradientTheme:'light', glassTheme:'dark',
+      neumorphicPalette:retired, gradientPalette:'mint', glassPalette:'apricot',
+      characterMode:'static', reducedMotion:true, notices:'app',
+      quiet:{ enabled:false, weekday:'22:05', weekend:'23:10', wake:'07:15', exceptions:{ '2026-12-31':'off' } },
+    };
+    fs.writeFileSync(file, JSON.stringify(old));
+    const prefs = new Preferences(directory);
+    const expected = { ...old, neumorphicPalette:'default' };
+    assert.deepEqual(prefs.value, expected);
+    assert.throws(() => validatePreferences(old), /偏好选项无效/);
+    assert.throws(() => prefs.save(old), /偏好选项无效/);
+    assert.deepEqual(prefs.value, expected);
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), old);
+    prefs.save(prefs.value);
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), expected);
+    assert.deepEqual(new Preferences(directory).value, expected);
+  });
+}
+
+test('neumorphic accepts three colours while gradient and glass retain all five', t => {
+  const directory = temporary(t);
+  const prefs = new Preferences(directory);
+  for (const neumorphicPalette of ['default','pink','violet']) {
+    for (const palette of ['default','pink','violet','mint','apricot']) {
+      const next = { ...prefs.value, neumorphicPalette, gradientPalette:palette, glassPalette:palette };
+      prefs.save(next);
+      assert.deepEqual(new Preferences(directory).value, next);
+    }
+  }
+});
+
+test('retired palette migration does not relax validation of unrelated or unknown values', t => {
+  const directory = temporary(t);
+  for (const invalid of [{ neumorphicPalette:'unknown' }, { neumorphicPalette:'mint', gradientPalette:'unknown' }]) {
+    fs.writeFileSync(path.join(directory, 'we1link.json'), JSON.stringify({ ...defaults(), notices:'off', ...invalid }));
+    assert.deepEqual(new Preferences(directory).value, defaults());
+  }
+});
+
+test('expressive is the initial dinosaur, persisted quiet and static modes are not promoted', t => {
+  const directory = temporary(t);
+  const preferences = new Preferences(directory);
+  assert.equal(preferences.value.characterMode, 'expressive');
+  for (const characterMode of ['simple','static','off','expressive']) {
+    preferences.save({ ...preferences.value, characterMode, reducedMotion:true });
+    const saved = new Preferences(directory);
+    assert.equal(saved.value.characterMode, characterMode);
+    assert.equal(saved.value.reducedMotion, true);
+  }
 });
 
 test('invalid colours and roles are rejected before committing a setting', t => {
   const prefs = new Preferences(temporary(t));
-  for (const key of ['neumorphicTheme','gradientTheme','theme','characterMode']) {
+  for (const key of ['neumorphicTheme','gradientTheme','glassTheme','theme','neumorphicPalette','gradientPalette','glassPalette','characterMode']) {
     assert.throws(() => prefs.save({ ...prefs.value, [key]:'unknown' }));
   }
   for (const characterMode of ['simple','expressive','static','off']) {
@@ -41,7 +97,7 @@ test('invalid colours and roles are rejected before committing a setting', t => 
   assert.equal(fs.existsSync(prefs.file), false);
 });
 
-for (const appearance of ['neumorphic','gradient']) {
+for (const appearance of ['neumorphic','gradient','liquid','glass']) {
   test(appearance+' supports onboarding, persisted account and isolated palettes without a network request', t => {
     const directory = temporary(t);
     const options = {
@@ -49,10 +105,11 @@ for (const appearance of ['neumorphic','gradient']) {
       operation: () => assert.fail('appearance must not query the network'),
     };
     const initial = new YibinService(options);
-    assert.equal(initial.settings.appearance, 'liquid');
+    assert.equal(initial.settings.appearance, 'neumorphic');
     initial.completeOnboarding({ appearance, reconnectIntervalSeconds:3, username:'20260001@ct', password:'example-only', rememberPassword:true });
-    initial.savePreferences({ ...initial.snapshot().preferences, gradientTheme:'dark', neumorphicTheme:'system' });
-    for (const style of ['gradient','liquid','classic',appearance]) assert.equal(initial.setAppearance(style).settings.appearance, style);
+    initial.savePreferences({ ...initial.snapshot().preferences, gradientTheme:'dark', neumorphicTheme:'system', glassTheme:'dark',
+      neumorphicPalette:'pink', gradientPalette:'mint', glassPalette:'apricot' });
+    for (const style of ['neumorphic','gradient','liquid','glass',appearance]) assert.equal(initial.setAppearance(style).settings.appearance, style);
     assert.throws(() => initial.setAppearance('invalid'));
     initial.dispose();
     const restored = new YibinService(options);
@@ -63,9 +120,87 @@ for (const appearance of ['neumorphic','gradient']) {
     assert.equal(snapshot.hasPassword, true);
     assert.equal(snapshot.preferences.gradientTheme, 'dark');
     assert.equal(snapshot.preferences.neumorphicTheme, 'system');
+    assert.equal(snapshot.preferences.glassTheme, 'dark');
+    assert.equal(snapshot.preferences.neumorphicPalette, 'pink');
+    assert.equal(snapshot.preferences.gradientPalette, 'mint');
+    assert.equal(snapshot.preferences.glassPalette, 'apricot');
     restored.dispose();
   });
 }
+
+test('upgrading a retired appearance preserves the account and explicit per-surface modes', t => {
+  for (const explicit of [false, true]) {
+    const directory = temporary(t);
+    const service = new YibinService({ directory });
+    service.setCredentials({ username:'20260001@ct', password:'test-only', rememberPassword:false });
+    service.prepareWelcome(false);
+    service.setPresenceChoice(false);
+    const saved = JSON.parse(fs.readFileSync(service.file, 'utf8'));
+    saved.settings.appearance = 'classic';
+    fs.writeFileSync(service.file, JSON.stringify(saved));
+    fs.writeFileSync(service.preferences.file, JSON.stringify({ theme:'dark', ...(explicit ? { neumorphicTheme:'system' } : {}),
+      gradientTheme:'light', notices:'app', reducedMotion:true, quiet:defaults().quiet }));
+    service.dispose();
+
+    const restored = new YibinService({ directory });
+    restored.prepareWelcome(false);
+    assert.equal(restored.appInfo.needsOnboarding, false);
+    assert.equal(restored.settings.username, '20260001@ct');
+    assert.equal(restored.presenceConsent, 'withdrawn');
+    assert.equal(restored.settings.appearance, 'neumorphic');
+    assert.equal(restored.preferences.value.neumorphicTheme, explicit ? 'system' : 'dark');
+    assert.equal(restored.preferences.value.gradientTheme, 'light');
+    assert.equal(restored.preferences.value.glassTheme, 'light');
+    assert.equal(restored.preferences.value.glassPalette, 'default');
+    assert.equal(restored.preferences.value.notices, 'app');
+    assert.equal(restored.preferences.value.reducedMotion, true);
+    assert.equal(YibinService.supportsAppearance('classic'), false);
+    assert.throws(() => restored.setAppearance('classic'), /外观/);
+    assert.throws(() => restored.completeOnboarding({ skip:true, appearance:'classic' }), /外观/);
+    assert.deepEqual(JSON.parse(fs.readFileSync(restored.file, 'utf8')), saved);
+    restored.setAccountVisibility('full');
+    assert.equal(JSON.parse(fs.readFileSync(restored.file, 'utf8')).settings.appearance, 'neumorphic');
+    restored.dispose();
+  }
+});
+
+test('glass uses a v1.1.1-compatible fallback and only restores the matching marker', t => {
+  const directory = temporary(t);
+  const service = new YibinService({ directory });
+  service.setAppearance('glass');
+  service.setAccountVisibility('full');
+  const saved = JSON.parse(fs.readFileSync(service.file, 'utf8'));
+  assert.equal(saved.settings.appearance, 'neumorphic');
+  assert.equal(saved.glassAppearance, true);
+  assert.equal(Object.hasOwn(saved.settings, 'glassAppearance'), false);
+  service.dispose();
+  const restored = new YibinService({ directory });
+  assert.equal(restored.settings.appearance, 'glass');
+  assert.equal(restored.settings.accountVisibility, 'full');
+  restored.setAppearance('neumorphic');
+  assert.equal(Object.hasOwn(JSON.parse(fs.readFileSync(restored.file, 'utf8')), 'glassAppearance'), false);
+  restored.dispose();
+  saved.settings.appearance = 'gradient';
+  fs.writeFileSync(service.file, JSON.stringify(saved));
+  const changed = new YibinService({ directory });
+  assert.equal(changed.settings.appearance, 'gradient');
+  changed.dispose();
+});
+
+test('a surface switch applies the window material before a single snapshot and skips redundant work', t => {
+  const service = new YibinService({ directory: temporary(t) });
+  const events = [];
+  const apply = () => {
+    events.push(service.settings.appearance);
+    service.appInfo.windowGlass = service.settings.appearance === 'liquid';
+  };
+  service.on('snapshot', value => events.push(value.app.windowGlass));
+  service.setAppearance('liquid', apply);
+  service.setAppearance('liquid', apply);
+  service.setAppearance('glass', apply);
+  assert.deepEqual(events, ['liquid', true, 'glass', false]);
+  service.dispose();
+});
 
 test('only confirmed transitions celebrate, never ordinary periodic checks', () => {
   assert.equal(arrival(undefined, 'online'), 'welcome');
