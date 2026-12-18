@@ -1,26 +1,30 @@
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDownToLine, ArrowRight, Check, CheckCheck, ChevronRight, CircleHelp, Clock3, Copy, EthernetPort, ExternalLink, Eye, EyeOff, GraduationCap, LoaderCircle, LockKeyhole, Megaphone, MessageSquareText, Minus, Monitor, MoreHorizontal, Power, Radio, RefreshCw, ShieldCheck, Sparkles, Square, Terminal, Trash2, Wifi, X, FileText, KeyRound, Palette } from 'lucide-react';
+import { ArrowDownToLine, ArrowRight, Check, CheckCheck, ChevronRight, CircleHelp, Clock3, Copy, EthernetPort, ExternalLink, Eye, EyeOff, GraduationCap, LoaderCircle, LockKeyhole, Megaphone, MessageSquareText, Minus, Monitor, Moon, MoreHorizontal, Power, Radio, RefreshCw, ShieldCheck, Sparkles, Square, Terminal, Trash2, Wifi, X, FileText, KeyRound, Palette } from 'lucide-react';
 import { Schedule } from './QuietHours';
 import { NoticeDetail, SchoolImages } from './SchoolNotices';
-import type { Preferences, Appearance } from './types';
+import type { Preferences, Appearance, DeviceLimit, GuardJournalStatus, HandoffAction, PauseReason, UpgradeNotice } from './types';
 import { CarrierPicker, carrierName, sessionAccount, useSchool, useColors, colorKey } from './YibinUi';
 import type { ReactNode } from 'react';
-import { api } from './api';
+import { api, errorMessage } from './api';
+import { DeviceManager } from './DeviceManager';
 import { PrivacyDetails } from './Welcome';
 import { SavedAccountCard, maskAccount } from './SavedAccountCard';
 import { AccountSwitcher } from './AccountSwitcher';
 import { OverviewSchemeCard } from './OverviewSchemeCard';
 import { NetworkModePicker, intervalText, parseGuardInterval } from './NetworkModePicker';
+import { HandoffReadiness, WifiOptions } from './WifiOptions';
+import { guardPresentation, wifiGuidance } from './wifiGuidance';
 import { usePortalOverview, portalGreeting } from './PortalOverview';
 import { useAnnouncements, useNoticeReminders } from './Announcements';
 import guardInterval from '../electron/guard-interval.json';
 import { GlassTopbar, Sidebar, tabs } from './Sidebar';
 import type { Tab } from './Sidebar';
 import type { AccountConnectInput, FeedbackCategory, FeedbackDraft, LogEntry, MyFeedback, OnlinePresence, OnlineSettings, PresenceScope, Settings, Snapshot } from './types';
-import { firstRelease, journalEntries } from './journal';
+import { firstRelease, journalEntries, upgradeEntries } from './journal';
+import './upgrade-notice.css';
 import { author, build } from '../package.json';
 import { Dinosaur, useDinosaur } from './Dinosaur';
-import { RiverArtwork, MistArtwork } from './RiverArtwork';
+import { RiverArtwork } from './RiverArtwork';
 import { AppearancePicker, PalettePicker, styles } from './AppearancePicker';
 
 const statusLabels = { idle: '等待连接', checking: '正在检测', connecting: '正在连接', connected: '已登录校园网', disconnecting: '正在注销', error: '连接需要处理' };
@@ -31,10 +35,80 @@ const portalOrigin = (value?: string) => {
   try { const url = new URL(value ?? ''); return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.origin : ''; }
   catch { return ''; }
 };
-const errorMessage = (error: unknown) => error instanceof Error ? error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(error);
 const shortText = (value: string) => value.trimEnd().replace(/。$/, '');
 const timeLabel = (value: string) => new Date(value).toLocaleTimeString('zh-CN', { hour12: false });
 const dateTimeLabel = (value?: string) => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '';
+const pauseHints: Record<PauseReason, string> = {
+  manual: '已手动暂停守护，恢复后将继续检测校园网连接',
+  logout: '已手动注销，再次连接后继续守护',
+  credentials: '认证被拒绝，请核对账号、密码和运营商',
+  locked: '账号或登录次数受限，已停止自动重试',
+  subscription: '请检查套餐有效期和余额，已停止自动重试',
+  unbound: '请确认校园网账号已开通并完成绑定',
+  captcha: '需要验证码，请在认证页完成验证',
+  failures: '连续认证失败，已暂停守护，请手动连接',
+  'device-limit': '在线设备数已达上限，请检查其他在线设备',
+  unknown: '认证被拒绝，已暂停守护，请查看活动日志',
+};
+
+const limitLabels: Record<DeviceLimit['phase'], string> = {
+  waiting: '等待重试', checking: '核实认证中', exhausted: '仅检测状态',
+  verifying: '核实设备中', releasing: '释放连接中', confirming: '核实结果中',
+  manual: '手动处理中', recovering: '恢复无线中', uncertain: '仅检测状态',
+};
+
+function handoffTitle({ medium, phase }: DeviceLimit) {
+  const origin = medium === 'wired' ? '无线' : '有线';
+  return {
+    waiting: '在线设备数已达上限', checking: medium === 'wired' ? '正在核实有线认证状态' : '正在核实无线认证状态',
+    exhausted: '自动重试已用尽', verifying: '正在核实本机原' + origin + '会话',
+    releasing: '正在释放本机原连接', confirming: '正在确认释放结果',
+    manual: '请核对本机原' + origin + '会话', recovering: '正在恢复原无线连接',
+    uncertain: '暂时无法确认释放结果',
+  }[phase];
+}
+
+// Only the message ticks. The main process owns all retries, even with no window.
+function DeviceLimitMessage({ limit, foreground, compact }: { limit: DeviceLimit; foreground: boolean; compact?: boolean }) {
+  const { medium, phase, retryAt, attempts, maxAttempts } = limit;
+  const deadline = phase === 'manual' ? limit.manualUntil : phase === 'waiting' ? retryAt : null;
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!foreground || !deadline) return;
+    let timer: number | undefined;
+    const tick = () => {
+      const current = Date.now();
+      setNow(current);
+      const left = deadline - current;
+      if (left > 0) timer = window.setTimeout(tick, left % 1000 || 1000);
+    };
+    tick();
+    return () => window.clearTimeout(timer);
+  }, [foreground, deadline]);
+  const target = medium === 'wired' ? '有线' : '无线';
+  if (phase === 'exhausted') return <>设备数仍受限，已停止{target}重试，继续检测</>;
+  if (phase === 'manual') {
+    if (!deadline || deadline <= now) return <>正在核实接续状态</>;
+    const when = foreground ? `${Math.ceil((deadline - now) / 1000)} 秒后` : timeLabel(new Date(deadline).toISOString());
+    return <>重试已暂停 · {when}恢复 · 剩余 {maxAttempts - attempts} 次</>;
+  }
+  if (phase === 'verifying' && limit.reason) return <>{limit.reason}</>;
+  if (phase !== 'waiting') return <>{handoffTitle(limit)}</>;
+  if (retryAt === null || retryAt <= now) return <>{!compact && '设备数受限，'}等待核实{target}认证状态</>;
+  const when = foreground ? `${Math.ceil((retryAt - now) / 1000)} 秒后` : timeLabel(new Date(retryAt).toISOString());
+  return <>{!compact && '在线设备数量受限 · '}{when}重试{target} {attempts + 1}/{maxAttempts}</>;
+}
+
+function HandoffActions({ manual, disabled, onAction }: { manual: boolean; disabled: boolean; onAction: (name: HandoffAction) => void }) {
+  return <div className="handoff-actions" role="group" aria-label="手动接续">
+    {manual ? <>
+      <button type="button" className="button secondary small" disabled={disabled} title="打开校方自助服务，如需登录请自行操作" onClick={() => onAction('devices')}>查看在线设备<ExternalLink size={12}/></button>
+      <button type="button" className="button primary small" disabled={disabled} onClick={() => onAction('continue')}>已处理，继续连接</button>
+      <button type="button" className="text-button" disabled={disabled} onClick={() => onAction('cancel')}>取消处理</button>
+    </> : <button type="button" className="button secondary small" disabled={disabled} onClick={() => onAction('assist')}>我来处理<ArrowRight size={13}/></button>}
+  </div>;
+}
+
 function onlineReportLabel(settings: OnlineSettings, snapshot: Snapshot) {
   if (!settings.participating) return '本机未参与统计';
   if (!settings.configured) return '统计服务未配置';
@@ -51,15 +125,46 @@ function Toggle({ checked, onChange, disabled, label }: { checked: boolean; onCh
   return <button className={`toggle ${checked ? 'on' : ''}`} type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)}><span /></button>;
 }
 
-function Modal({ titleId, children, onClose, small = false, busy = false, error, className = '' }: { titleId: string; children: ReactNode; onClose: () => void; small?: boolean; busy?: boolean; error?: string; className?: string }) {
+// A viewport scrollbar clips Chromium's native ::backdrop even with a stable
+// gutter. Reserve its width inside the document while the dialog is open.
+function syncDialogGutter() {
+  const root = document.documentElement;
+  delete root.dataset.dialogLock;
+  const main = document.querySelector('main');
+  const internal = main && main.scrollHeight > main.clientHeight && getComputedStyle(main).overflowY === 'auto';
+  const gutter = window.innerWidth - root.clientWidth;
+  root.style.setProperty('--dialog-gutter', `${gutter}px`);
+  root.dataset.dialogLock = internal ? 'main' : 'page';
+}
+
+function useModalDialog() {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = dialogRef.current;
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current!;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialog?.showModal();
-    dialog?.querySelector<HTMLElement>('[data-initial-focus]')?.focus({ preventScroll: true });
-    return () => { dialog?.close(); if (previousFocus?.isConnected) previousFocus.focus(); };
+    const root = document.documentElement;
+    syncDialogGutter();
+    dialog.showModal();
+    dialog.querySelector<HTMLElement>('[data-initial-focus]')?.focus({ preventScroll: true });
+    const observer = new MutationObserver(syncDialogGutter);
+    observer.observe(root, { attributes: true, attributeFilter: ['data-appearance'] });
+    window.addEventListener('resize', syncDialogGutter);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', syncDialogGutter);
+      dialog.close();
+      if (!document.querySelector('dialog:modal')) {
+        delete root.dataset.dialogLock;
+        root.style.removeProperty('--dialog-gutter');
+      }
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    };
   }, []);
+  return dialogRef;
+}
+
+function Modal({ titleId, children, onClose, small = false, busy = false, error, className = '' }: { titleId: string; children: ReactNode; onClose: () => void; small?: boolean; busy?: boolean; error?: string; className?: string }) {
+  const dialogRef = useModalDialog();
   return <dialog ref={dialogRef} className={`modal${small ? ' small-modal' : ''}${className ? ` ${className}` : ''}`} aria-modal="true" aria-labelledby={titleId} aria-busy={busy} onCancel={event => { event.preventDefault(); if (!busy) onClose(); }} onClick={event => {
     if (busy || event.target !== event.currentTarget) return;
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -215,15 +320,8 @@ function LogRow({ entry, onInspect }: { entry: LogEntry; onInspect: (entry: LogE
 }
 
 function ResponseDialog({ entry, onClose }: { entry: LogEntry; onClose: () => void }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogRef = useModalDialog();
   const [copyStatus, setCopyStatus] = useState('');
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialog?.showModal();
-    return () => { dialog?.close(); if (previousFocus?.isConnected) previousFocus.focus(); };
-  }, []);
 
   async function copyDetails() {
     const requests = entry.details?.requests.map((request, index) => [
@@ -254,7 +352,7 @@ function ResponseDialog({ entry, onClose }: { entry: LogEntry; onClose: () => vo
       <dl className="response-metadata"><div><dt>请求地址</dt><dd>{request.url}</dd></div>{request.redirectTo && <div><dt>跳转目标</dt><dd>{request.redirectTo} · {request.redirectDecision}</dd></div>}<div><dt>响应类型</dt><dd>{request.contentType || '未提供'}</dd></div><div><dt>请求耗时</dt><dd>{request.durationMs} ms</dd></div></dl>
       <h4>响应正文</h4><pre className="response-body" tabIndex={0} aria-label={`请求 ${index + 1} 响应正文`}>{request.responseBody || '（服务器未返回响应正文）'}</pre>
       {request.truncated && <p className="response-truncated">响应较长，仅保留部分内容</p>}
-    </section>) : <div className="response-empty"><CircleHelp size={22} /><p>此记录没有服务器响应正文。请求可能尚未发出，或未收到响应</p></div>}</div>
+    </section>) : <div className="response-empty"><CircleHelp size={22} /><p>{entry.details?.code === 'AUTH_REJECTED' ? '已收到校方拒绝提示，仅显示脱敏后的原因，未保留响应正文' : '此记录没有服务器响应正文。请求可能尚未发出，或未收到响应'}</p></div>}</div>
     <footer className="response-footer"><span role="status">{copyStatus}</span><button type="button" className="button secondary small" onClick={() => void copyDetails()}><Copy size={14} />复制详情</button><button type="button" className="button primary small" onClick={onClose}>关闭</button></footer>
   </dialog>;
 }
@@ -271,7 +369,7 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
   const [parameters, setParameters] = useState<Record<string, string>>({});
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [toast, setToast] = useState<{ message: string; error: boolean } | null>(null);
+  const [toast, setToast] = useState<{ message: string; error: boolean; guard?: 'recovering' | 'restored'; handoff?: DeviceLimit['phase'] } | null>(null);
   const [help, setHelp] = useState(false);
   const openHelp = useCallback(() => setHelp(true), []);
   const [logFilter, setLogFilter] = useState('all');
@@ -279,6 +377,7 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
   const [reconnectInterval, setReconnectInterval] = useState(String(guardInterval.defaultSeconds));
   const [intervalError, setIntervalError] = useState('');
   const [manageOpen, setManageOpen] = useState(false);
+  const [deviceSession, setDeviceSession] = useState<{ id: number; account?: string; selected?: string }>();
   const [accountSwitchOpen, setAccountSwitchOpen] = useState(false);
   const [manageUsername, setManageUsername] = useState('');
   const [manageEditingUsername, setManageEditingUsername] = useState(false);
@@ -286,7 +385,9 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
   const [manageShowPassword, setManageShowPassword] = useState(false);
   const [manageRemember, setManageRemember] = useState(true);
   const [efficiencyPending, setEfficiencyPending] = useState(false);
+  const [wifiPopoverOpen, setWifiPopoverOpen] = useState(false);
   const [onlineSettings, setOnlineSettings] = useState<OnlineSettings | null>();
+  const [guardJournal, setGuardJournal] = useState<GuardJournalStatus | null>();
   const [presenceResult, setOnlinePresence] = useState<OnlinePresence | null>(null);
   const [onlineForeground, setOnlineForeground] = useState<boolean | null>(null);
   const [savingParticipation, setSavingParticipation] = useState(false);
@@ -309,14 +410,27 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
       setSnapshot(value);
       const event = value.logs[0];
       if (event && event.id !== lastEvent) {
+        // A successful status query and its recovery message can arrive in one snapshot.
+        const previous = lastEvent ? value.logs.findIndex(entry => entry.id === lastEvent) : -1;
+        const restored = value.logs.slice(0, Math.max(1, previous))
+          .find(entry => entry.message === '宿舍有线已恢复，已切回自动模式。' ||
+            entry.message === '宿舍有线已恢复，守护已继续。' || entry.message === '无线认证已恢复，守护已继续。');
         lastEvent = event.id;
-        if (event.message === '校园网连接已断开，微连正在尝试恢复。' || event.message === '已重新连接校园网。') {
-          setToast({ message: shortText(event.message), error: false });
+        const recovering = event.message === '校园网连接已断开，微连正在尝试恢复。';
+        if (restored || recovering || event.message === '已重新连接校园网。') {
+          setToast({ message: shortText((restored ?? event).message), error: false, guard: !restored && recovering ? 'recovering' : 'restored' });
         }
       }
     });
     return () => { active = false; unsubscribe(); };
   }, []);
+  // A handoff can settle long before the toast timer. Keep unrelated action and error messages.
+  useLayoutEffect(() => {
+    if (toast?.handoff && (!snapshot?.deviceLimit?.active || snapshot.deviceLimit.phase !== toast.handoff)) setToast(null);
+    if (!toast?.guard || !snapshot) return;
+    if (snapshot.recovery === 'quiet' || snapshot.connection.reconnectPaused || snapshot.deviceLimit?.active || snapshot.dormReadiness ||
+        (toast.guard === 'restored') !== (snapshot.connection.status === 'connected')) setToast(null);
+  }, [snapshot, toast]);
   useEffect(() => { if (toast) { const timer = setTimeout(() => setToast(null), 6500); return () => clearTimeout(timer); } }, [toast]);
   useEffect(() => {
     if (snapshot) { setReconnectInterval(String(snapshot.settings.reconnectIntervalSeconds)); setIntervalError(''); }
@@ -400,19 +514,79 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
     finally { setSavingParticipation(false); }
   }
 
+  useEffect(() => {
+    if (tab !== 'settings') return;
+    let active = true;
+    setGuardJournal(undefined);
+    void api.getGuardJournal().then(value => { if (active) setGuardJournal(value); })
+      .catch(() => { if (active) setGuardJournal(null); });
+    return () => { active = false; };
+  }, [tab]);
+
+  async function updateGuardJournal(enabled?: boolean) {
+    if (busy || !guardJournal) return;
+    const result = await action(() => enabled === undefined ? api.clearGuardJournal() : api.setGuardJournalEnabled(enabled));
+    if (!result) return;
+    setGuardJournal(result);
+    const message = !result.available ? '本机诊断操作未完成，请检查存储空间和权限后重试'
+      : enabled === undefined ? '已清空本机守护诊断记录'
+      : enabled ? '已开启本机守护诊断' : '已关闭本机守护诊断并清空记录';
+    setToast({ message, error: !result.available });
+  }
+
   const portalSession = snapshot?.portalSessionId;
+  const selectedUser = snapshot?.selectedAccount?.username ?? snapshot?.settings.username;
+  const devicesOpen = deviceSession && deviceSession.id === portalSession && snapshot?.connection.status === 'connected' &&
+    deviceSession.account === snapshot.sessionUsername && deviceSession.selected === selectedUser;
+  useEffect(() => {
+    if (deviceSession && !devicesOpen) setDeviceSession(undefined);
+  }, [deviceSession, devicesOpen]);
   const { overview: portalOverview, refreshing: portalRefreshing, refresh: refreshPortal } = usePortalOverview(portalSession);
   const windowsDesktop = snapshot?.app.platform === 'win32';
   const { notices, unreadIds, acknowledge } = useAnnouncements(Boolean(onlineSettings?.configured), Boolean(onlineForeground) && (tab === 'overview' || tab === 'messages'));
   const school = useSchool();
-  const { pending, unreadCount } = useNoticeReminders();
-  const noticeBlocked = busy || manageOpen || accountSwitchOpen || feedbackOpen || help || inspectedLog ||
-    snapshot?.connection.status === 'connecting' || snapshot?.connection.status === 'disconnecting';
-  const noticeDialog = !pending || noticeBlocked ? null : pending.source === 'school'
+  const { pending, unreadCount, ready: remindersReady } = useNoticeReminders();
+  const noticeBlocked = devicesOpen || wifiPopoverOpen || manageOpen || accountSwitchOpen || feedbackOpen || help || inspectedLog;
+  const canOpenReader = snapshotReady && remindersReady && onlineForeground && !noticeBlocked && !busy &&
+    snapshot?.connection.status !== 'connecting' && snapshot?.connection.status !== 'disconnecting';
+  const [upgrade, setUpgrade] = useState<UpgradeNotice | null>(null);
+  const [readerKey, setReaderKey] = useState<string | null>(null);
+  const [confirmingUpgrade, setConfirmingUpgrade] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void api.getUpgradeNotice().then(value => { if (active) setUpgrade(value); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+  // Focus gates opening a reader, not keeping it mounted. Resolve the
+  // current item against its source on every change, never a cached body.
+  const currentUpgrade = upgrade?.to === snapshot?.app.version ? upgrade : null;
+  const queuedNotice = !pending ? null : pending.source === 'school'
     ? school.find(n => !n.read && n.fingerprint === pending.keys[0])
     : notices.find(n => n.id + ':' + n.revision === pending.keys[0] && unreadIds.includes(n.id));
+  const queuedKey = queuedNotice && pending ? pending.keys[0] : null;
+  const upgradeDialog = !noticeBlocked && readerKey === 'upgrade' ? currentUpgrade : null;
+  const noticeDialog = !noticeBlocked && readerKey === queuedKey ? queuedNotice : null;
+  useLayoutEffect(() => {
+    if (upgradeDialog || noticeDialog) return;
+    setReaderKey(canOpenReader ? queuedKey : null);
+    if (!canOpenReader || pending || !currentUpgrade) return;
+    const timer = window.setTimeout(() => setReaderKey('upgrade'), 240);
+    return () => window.clearTimeout(timer);
+  }, [upgradeDialog, noticeDialog, canOpenReader, queuedKey, pending, currentUpgrade]);
+  async function confirmUpgrade(journal = false) {
+    if (!upgradeDialog || confirmingUpgrade) return;
+    setConfirmingUpgrade(true);
+    try {
+      if (!await api.acknowledgeUpgrade(upgradeDialog.to)) return;
+      setUpgrade(null);
+      if (journal) setTab('journal');
+    } catch (error) {
+      setUpgrade(null);
+      setToast({ message: errorMessage(error), error: true });
+    } finally { setConfirmingUpgrade(false); }
+  }
   const deferNotices = () => { if (pending) void api.deferNotices(pending.token).catch(() => {}); };
-  const windowReleaseBlocked = !snapshot || busy || manageOpen || accountSwitchOpen || feedbackOpen || feedbackHasDraft || Boolean(help || inspectedLog || password) ||
+  const windowReleaseBlocked = !snapshot || busy || devicesOpen || wifiPopoverOpen || manageOpen || accountSwitchOpen || feedbackOpen || feedbackHasDraft || Boolean(help || inspectedLog || password) ||
     username !== snapshot.settings.username || remember !== snapshot.settings.rememberPassword ||
     reconnectInterval !== String(snapshot.settings.reconnectIntervalSeconds) ||
     Object.entries(parameters).some(([key, value]) => value !== snapshot.settings.parameters[key]);
@@ -503,7 +677,14 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
     return action(async () => {
       const result = await api.connectAccount(input);
       setSnapshot(result);
-      if (result.connection.status !== 'connected' || (!input.acceptExisting && result.sessionUsername !== input.username)) {
+      if (result.deviceLimit?.active && (result.selectedAccount?.username ?? result.settings.username) === input.username) {
+        setAccountSwitchOpen(false);
+        setTab('overview');
+        setToast({ message: handoffTitle(result.deviceLimit), error: false, handoff: result.deviceLimit.phase });
+      } else if (result.dormReadiness && input.acceptExisting) {
+        setAccountSwitchOpen(false);
+        setTab('overview');
+      } else if (result.connection.status !== 'connected' || (!input.acceptExisting && result.sessionUsername !== input.username)) {
         throw new Error(shortText(result.connection.message));
       }
       setRemember(result.settings.rememberPassword);
@@ -597,34 +778,96 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
       ? '上次更新 ' + timeLabel(new Date(onlinePresence.updatedAt).toISOString()) + ' · ' + onlinePresence.count.toLocaleString('zh-CN') + ' 台'
       : '正在守护' + onlinePresence.count.toLocaleString('zh-CN') + '个恐龙宝宝的校园网'
     : onlinePresence?.status === 'disabled' ? '在线统计暂未开放' : onlinePresence ? '在线人数暂时无法获取' : '正在查询在线人数…';
-  const connectionMedium = [linkLabel, localIpv4 ?? snapshot.connection.ip].filter(Boolean).join(' · ') || 'Wi-Fi / 有线网络';
+  const MediumIcon = network?.activeMedium === 'wireless' ? Wifi : EthernetPort;
+  const connectionMedium = [linkLabel, network?.activeMedium === 'wireless' && network.label, localIpv4 ?? snapshot.connection.ip].filter(Boolean).join(' · ') || 'Wi-Fi / 有线网络';
   const networkStateLabels = {
     candidate: '疑似校园网',
     remembered: '已记住校园网',
     unavailable: '等待 Windows 确认网线接入状态',
-    paused: '等待已记住的校园网',
+    paused: '等待接入校园网',
     wired: '当前使用有线网络',
     'wired-route': '等待有线认证路由',
     'wired-required': '等待接入有线网络',
-    'wireless-blocked': '请拔下网线后使用仅无线模式',
+    'wireless-blocked': '正在确认无线网卡状态',
   };
   const networkStateLabel = network ? networkStateLabels[network.state] : '';
-  const guardActive = snapshot.settings.autoReconnect && snapshot.connection.monitoring && !snapshot.connection.reconnectPaused && (!network || network.state === 'remembered');
   const guardPaused = snapshot.settings.autoReconnect && snapshot.connection.reconnectPaused;
+  const quiet = !guardPaused && snapshot.recovery === 'quiet' && !connected && !recovery && (state === 'idle' || state === 'error');
+  const waitingParameters = quiet && snapshot.quietReason === 'free-parameters';
+  const quietMessage = waitingParameters ? '免费校园网认证参数暂不完整' : '暂未检测到可用的校园网络';
+  const quietReview = snapshot.settings.reconnectIntervalSeconds > 300
+    ? '每 ' + snapshot.settings.reconnectIntervalSeconds + ' 秒复核' : '每 5 分钟复核';
+  const quietHint = !snapshot.settings.autoReconnect ? '自动重连已关闭，可随时手动检测'
+    : waitingParameters ? quietReview + '，参数恢复后自动继续守护' : '校园网恢复后将自动继续守护';
+  const { guardActive, wirelessRetained, limit, dorm, wiredHandoff } = guardPresentation(snapshot);
+  const recheckDorm = dorm && snapshot.dormReadiness === 'unconfirmed';
+  const recheckButton = recheckDorm && <button type="button" className="button primary small" disabled={requestBusy || !profile}
+    onClick={() => void action(async () => setSnapshot(await api.connect({})))}><RefreshCw size={15} />重新核验</button>;
   const portalNeedsCheck = network?.state === 'remembered' && !network.trusted;
-  const guardLabel = !snapshot.settings.autoReconnect ? '已关闭' : guardPaused ? '已暂停' : portalNeedsCheck ? '等待核实门户' : guardActive ? '守护中' : network && network.state !== 'remembered' ? networkStateLabel : '等待认证';
-  const recoveryHint = { 'waiting-wire': '网口信号中断，等待 15 秒后检查无线网络', 'waiting-address': '网线已接入，正在等待地址和路由', quiet: '夜间节能中，网卡恢复后立即检测' };
-  const guardSummary = !snapshot.settings.autoReconnect ? '自动重连已关闭，可随时手动检测或连接' : guardPaused ? '守护已暂停，再次连接成功或恢复守护后继续'
+  const guidance = dorm || wifiGuidance(snapshot);
+  const guardLabel = !snapshot.settings.autoReconnect ? '已关闭' : guardPaused ? '已暂停' : quiet ? '夜间节能中'
+    : limit ? (wirelessRetained && guardActive ? '无线守护中' : limitLabels[limit.phase])
+    : guidance ? guidance.title
+    : portalNeedsCheck ? '等待核实门户' : guardActive ? '守护中' : network && network.state !== 'remembered' ? networkStateLabel : '等待认证';
+  const wifiMessage = dorm ? dorm.message
+    : network?.wifi?.checkingWired ? '正在确认宿舍有线，认证成功后切回自动模式'
+    : network?.wifi?.phase === 'connecting' ? '正在连接 ' + network.wifi.target
+    : guidance ? guidance.message
+    : network?.wifi?.issue === 'denied' ? '请在「网络管理」中允许 Windows 定位和无线网络访问'
+    : network?.wifi?.phase === 'address' ? '正在等待无线网卡分配网络地址'
+    : network?.wifi?.reason || '';
+  const guardSummary = !snapshot.settings.autoReconnect ? '自动重连已关闭，可随时手动检测或连接'
+    : guardPaused && snapshot.connection.pauseReason === 'credentials' && network?.access === 'free' ? '免费网认证被拒绝，请核对学号和校园网密码'
+    : guardPaused ? snapshot.connection.pauseReason ? pauseHints[snapshot.connection.pauseReason] : '守护已暂停，再次连接成功或恢复守护后继续'
+    : waitingParameters ? '夜间节能中 · ' + quietMessage + ' · ' + quietReview
+    : quiet ? snapshot.settings.reconnectIntervalSeconds > 300 ? '夜间节能中 · 低频检查' : '夜间节能中 · 每 5 分钟检查'
+    : wifiMessage && (!connected || network?.wifi?.phase !== 'scanning') ? wifiMessage
     : portalNeedsCheck ? '正在重新确认校园网认证入口，确认后自动恢复守护'
-    : snapshot.recovery in recoveryHint ? recoveryHint[snapshot.recovery as keyof typeof recoveryHint] : network && network.state !== 'remembered'
+    : wiredHandoff ? wiredHandoff
+    : snapshot.recovery === 'waiting-address' ? '网线已接入，正在等待地址和路由' : network && network.state !== 'remembered'
     ? network.forgotten ? '已移除此网络，本次接入期间不再自动记住'
       : network.canRemember ? '当前网络已认证，暂时无法保存校园网记录'
       : network.state === 'candidate' ? '检测到疑似校园网，确认认证成功后自动开始守护'
       : network.state === 'wired' ? '可通过有线检测或连接，确认认证成功后自动开始守护'
-      : network.state === 'paused' ? '当前网络未加入守护，回到已记住的校园网后恢复检测'
+      : network.state === 'paused' ? network.wifiBehavior === 'join' ? '正在等待符合偏好的校园 Wi-Fi' : '请先使用 Windows 连接校园 Wi-Fi，或在无线选项中开启主动连接'
       : networkStateLabel
-    : !profile ? '正在读取宜宾校区认证信息' : guardActive ? `已记住当前校园网 · 守护中 · 每 ${snapshot.settings.reconnectIntervalSeconds} 秒检查` : connected ? '当前已在线，等待网络守护开始；无可用凭据时需手动连接。' : `自动重连已开启，等待首次成功认证；检测间隔 ${snapshot.settings.reconnectIntervalSeconds} 秒。`;
+    : !profile ? '正在读取宜宾校区认证信息' : guardActive ? `${network?.activeMedium === 'wireless' ? network.label + ' · ' + linkLabel : '已记住当前校园网'} · 守护中 · 每 ${snapshot.settings.reconnectIntervalSeconds} 秒检查` : connected ? '当前已在线，等待网络守护开始；无可用凭据时需手动连接。' : `自动重连已开启，等待首次成功认证；检测间隔 ${snapshot.settings.reconnectIntervalSeconds} 秒。`;
 
+  const guardMessage = limit ? <DeviceLimitMessage limit={limit} foreground={Boolean(onlineForeground)} /> : shortText(guardSummary);
+  const guardStyle = guardActive ? 'active' : guardPaused || limit || recheckDorm ? 'paused' : '';
+  const limitHint = limit?.phase === 'manual'
+    ? '刷新原「在线设备」页，核对 MAC、IP 和上线时间。只下线本机原连接，勿解绑，有疑问请取消'
+    : limit?.reason ? shortText(limit.reason)
+    : limit?.phase === 'exhausted' ? '本轮只检查认证状态。在校方认证页登录后，微连会恢复守护'
+    : limit?.phase === 'waiting' && wirelessRetained && limit.canAssist ? '无线仍在线。请核对本机原无线会话，手动释放后可能短暂断网'
+    : limit?.phase === 'waiting' ? '等待原连接释放，重试前会先检查是否已通过认证'
+    : limit?.phase === 'uncertain' ? '暂时只检查连接状态，请勿重复下线'
+    : wirelessRetained ? '当前无线仍在线，释放后可能短暂断网'
+    : '若已通过认证，微连会直接恢复守护';
+  const limitBanner = limit && state !== 'disconnecting' ? limit : null;
+  const limitBadge = wirelessRetained ? statusLabels.connected : limitBanner && (limitBanner.phase === 'manual' || limitBanner.phase === 'waiting')
+    ? <DeviceLimitMessage limit={limitBanner} foreground={Boolean(onlineForeground)} compact /> : '在线设备数受限';
+  const bannerStatus = waitingParameters ? '等待认证参数' : quiet ? '等待校园网恢复' : limitBanner ? limitBadge
+    : dorm ? recheckDorm ? '需要处理' : '正在核验' : recovery ? recoveryTitle : statusLabels[state];
+  const bannerTitle = quiet ? '夜间节能中' : guardPaused ? '守护已暂停'
+    : wirelessRetained ? (guardActive ? '无线守护中' : '无线已连接')
+    : limitBanner ? handoffTitle(limitBanner) : guidance ? guidance.title : recovery ? recoveryTitle
+    : connected ? (portalOverview?.status === 'ready' && portalOverview.name ? portalGreeting(portalOverview.name) : '已就绪，探索更大的世界')
+    : state === 'error' ? '别着急，再检查一下连接' : state === 'checking' ? '正在检查校园网登录状态'
+    : state === 'disconnecting' ? '正在注销校园网' : state === 'connecting' ? '正在为你建立连接' : '下一站，畅快的校园生活';
+  const bannerMessage = quiet ? quietMessage : guardPaused ? guardSummary
+    : limitBanner ? (wirelessRetained && limitBanner.phase !== 'manual' ? guardMessage : limitHint)
+    : guidance ? guidance.message
+    : recovery ? (recovery === 'reconnecting' ? '已确认认证中断，正在尝试恢复' : '正在复核当前校园网的认证状态')
+    : state === 'idle' && !awaitingConfirmation && wifiMessage && !canDisconnect ? shortText(wifiMessage)
+    : shortText(snapshot.connection.message || '连接校园网络后，使用你的账号完成认证');
+  const handoffActions = limit?.canAssist && (limit.phase === 'waiting' || limit.phase === 'manual')
+    ? <HandoffActions manual={limit.phase === 'manual'} disabled={inProgress}
+        onAction={name => void action(async () => setSnapshot(await api.handoffAction(name)))} />
+    : null;
+  const connectLabel = state === 'connecting' ? '正在连接…' : !limit ? '连接校园网'
+    : limit.phase === 'waiting' ? '立即重试' : limit.phase === 'exhausted' ? '重新检测' : limitLabels[limit.phase];
+  const connectDisabled = inProgress || Boolean(limit && !['waiting', 'exhausted'].includes(limit.phase));
   const appearance = snapshot.settings.appearance;
   const palette = colorKey(appearance);
   const liquidGlass = appearance === 'liquid';
@@ -650,35 +893,71 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
       {intervalError && <p className="field-error" id="reconnect-interval-error" role="alert">{intervalError}</p>}
     </div>
   </form>;
+  const accessControls = (compact: boolean) => {
+    if (!network) return null;
+    const { freeOnly, mode, wifiPreference, wifiBehavior } = network;
+    const locked = inProgress || (!freeOnly && mode === 'wired');
+    const row = compact ? 'wifi-option' : 'settings-row';
+    const change = (apply: () => Promise<Snapshot>) => void action(async () => setSnapshot(await apply()));
+    const modeHelp = freeOnly ? '纯学号只守护 CDUTYB-WEB，原接入偏好已保留'
+      : mode === 'wireless' ? '有线认证成功后切回自动，保留主动连接设置'
+      : mode === 'wired' ? '仅守护宿舍有线，不连接或认证 Wi-Fi' : '有线优先，网口断链后立即检查校园 Wi-Fi。选「无线守护」会开启主动连接';
+    const wirelessControls = <>
+      <div className={row}>
+        <div><strong>主动连接校园 Wi-Fi</strong>{!compact && <p>宿舍 Wi-Fi 需先由 Windows 保存。开放的 CDUTYB-WEB 可直接尝试连接。关闭后跟随系统，纯学号与运营商账号分别记住开关。校方门户使用 HTTP，请确认网络可信</p>}</div>
+        <Toggle label="主动连接校园 Wi-Fi" checked={(freeOnly || mode !== 'wired') && wifiBehavior === 'join'} disabled={locked}
+          onChange={on => change(() => api.setWifiBehavior(on ? 'join' : 'authenticate'))} />
+      </div>
+      <div className={row}>
+        <div><label className="settings-field-label" htmlFor="campus-wifi-mode">无线网络偏好</label>
+          {!compact && <p>{freeOnly ? '使用纯学号和当前账号的校园网密码登录' : '宿舍优先时可从免费网切回已保存的宿舍 Wi-Fi。仅免费只限制无线选择，认证时自动去掉运营商后缀'}</p>}</div>
+        <select id="campus-wifi-mode" className="settings-select" value={freeOnly ? 'free' : wifiPreference}
+          disabled={locked || freeOnly} onChange={event => {
+            const pref = event.target.value;
+            if (pref === 'free' || pref === 'dorm' || pref === 'prefer-dorm') change(() => api.setWifiPreference(pref));
+          }}>
+          <option value="prefer-dorm">宿舍优先</option><option value="dorm">仅宿舍</option><option value="free">仅免费</option>
+        </select>
+      </div>
+      {!freeOnly && <HandoffReadiness network={network}>
+        <Toggle label="智能切网接续" checked={network.smartHandoff} disabled={locked || wifiPreference === 'free'}
+          onChange={on => change(() => api.setSmartHandoff(on))} />
+      </HandoffReadiness>}
+    </>;
+    return <div className={compact ? 'access-controls compact-access' : 'access-controls'}>
+      <div className={compact ? 'quick-setting access-mode' : 'settings-row access-mode'}>
+        <div><span className="settings-field-label" id="network-mode-title">{freeOnly ? '免费校园网' : '校园网接入'}</span>
+          {compact && <WifiOptions open={wifiPopoverOpen} onOpenChange={setWifiPopoverOpen}
+            preference={freeOnly ? 'free' : wifiPreference}
+            wired={!freeOnly && mode === 'wired'} join={wifiBehavior === 'join'} freeOnly={freeOnly}>
+            {wirelessControls}
+          </WifiOptions>}
+          {(!compact || freeOnly) && <p>{modeHelp}</p>}</div>
+        {!freeOnly && <NetworkModePicker labelledBy="network-mode-title" segmented={appearance === 'gradient'} value={mode}
+          disabled={inProgress} onChange={next => change(() => api.setNetworkMode(next))} />}
+      </div>
+      {!compact && wirelessControls}
+      {!compact && <div className="settings-row">
+        <div><strong>{network.label || networkStateLabel}</strong><p>{quiet || limit || guardPaused ? guardLabel : wifiMessage || guardLabel}</p></div>
+        {(network.wifi?.issue === 'denied' || network.wifi?.reason.includes('权限')) && <button type="button" className="text-button" onClick={() => void action(() => api.openWifiPermissions())}>打开定位权限</button>}
+      </div>}
+    </div>;
+  };
   const guardCard = <section className="card settings-card guard-card" aria-labelledby="guard-title">
     <div className="card-heading"><div className="section-title"><span className="icon-tile"><Radio size={20} /></span><div><h2 id="guard-title">网络守护</h2><p>成功连接后定期检查，确认断线时尝试恢复</p></div></div><span className={`badge ${guardActive ? 'subtle' : 'neutral'}`}>{guardLabel}</span></div>
     <div className="settings-row"><div><strong>断线自动重连</strong><p>使用本次连接的认证信息或已保存密码；无可用凭据时提示手动连接</p></div><Toggle label="断线自动重连" checked={snapshot.settings.autoReconnect} disabled={inProgress} onChange={value => void updateSettings({ autoReconnect: value })} /></div>
     {intervalEditor}
     {tab === 'network' && network && <>
-      <div className="settings-row">
-        <div><span className="settings-field-label" id="network-mode-title">校园网接入模式</span><p>{networkStateLabel}{network.label ? ` · ${network.label}` : ''}</p></div>
-        <NetworkModePicker labelledBy="network-mode-title" segmented={appearance === 'gradient'} value={network.mode} disabled={inProgress} onChange={mode => {
-          void action(async () => setSnapshot(await api.setNetworkMode(mode)));
-        }} />
-      </div>
-      {profile?.id === 'builtin-cdut-yibin-ruijie' && <div className="settings-row">
-        <div><label className="settings-field-label" htmlFor="campus-wifi-mode">校园 Wi-Fi 自动连接</label><p>仅尝试 Windows 已保存的可信宿舍网和 CDUTYB-WEB，优先使用有线连接</p></div>
-        <select id="campus-wifi-mode" className="settings-select" value={network.wifiBehavior} disabled={inProgress || network.mode === 'wired'} onChange={event => {
-          const behavior = event.target.value === 'join' ? 'join' : 'authenticate';
-          void action(async () => setSnapshot(await api.setWifiBehavior(behavior)));
-        }}>
-          <option value="authenticate">连上校园 Wi-Fi 后认证</option>
-          <option value="join">接续可信宿舍网或免费校园网</option>
-        </select>
-      </div>}
+      {accessControls(false)}
       <div className="settings-row"><div><strong>已记住的校园网</strong><p>通过校方认证并核实网卡后自动记住，手动移除后本次接入期间不再添加</p></div></div>
       {network.records.map(record => <div key={record.id} className="settings-row">
         <div><strong>{record.label}</strong><p>{record.type === 'wired' ? '有线' : '无线'} · {snapshot.profiles.find(item => item.id === record.profileId)?.name ?? '宜宾校区'}</p></div>
         <button type="button" className="button secondary small" disabled={inProgress} aria-label={'移除校园网记录 ' + record.label} onClick={() => void action(async () => setSnapshot(await api.forgetNetwork(record.id)), '已移除校园网记录。')}>移除</button>
       </div>)}
     </>}
-    <div className="settings-row"><div><strong>当前守护</strong><p>{guardLabel} · 有线掉线后等待约 15 秒再检查无线网络</p></div><button className="button secondary small" disabled={inProgress || (!snapshot.settings.autoReconnect && !snapshot.connection.reconnectPaused)} onClick={() => void action(async () => setSnapshot(await api.setGuardPaused(!snapshot.connection.reconnectPaused)))}>{snapshot.connection.reconnectPaused ? "恢复守护" : "暂停守护"}</button></div>
-    <div className={`guard-status ${guardActive ? 'active' : guardPaused ? 'paused' : ''}`}><ShieldCheck size={16} /><p>{shortText(guardSummary)}<span>手动注销或托盘暂停都会停止守护；再次连接成功或“恢复守护”后继续。服务器暂不可达时不会把状态未知当作断线</span></p></div>
+    <div className="settings-row"><div><strong>当前守护</strong><p>{guardLabel}</p></div><button className="button secondary small" disabled={inProgress || (!snapshot.settings.autoReconnect && !snapshot.connection.reconnectPaused)} onClick={() => void action(async () => setSnapshot(await api.setGuardPaused(!snapshot.connection.reconnectPaused)))}>{snapshot.connection.reconnectPaused ? "恢复守护" : "暂停守护"}</button></div>
+    <div className={`guard-status ${guardStyle}`}><ShieldCheck size={16} /><p>{guardMessage}<span>{limit ? limitHint : '手动注销或托盘暂停都会停止守护；再次连接成功或“恢复守护”后继续。服务器暂不可达时不会把状态未知当作断线'}</span></p></div>
+    {handoffActions || recheckButton}
   </section>;
 
   const mascot = (scene = dinosaur.scene, preview = false) => <Dinosaur scene={scene} mode={prefs.characterMode} motion={dinosaur.motion} preview={preview}/>;
@@ -688,7 +967,7 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
     <AppearancePicker value={appearance} disabled={busy} prefs={prefs} onChange={value => void changeAppearance(value)} />
     {liquidGlass && <p className="glass-description">{glassHint}</p>}
     {!liquidGlass && <div className="settings-row"><div><strong>明暗配色</strong><p>为{styles[appearance]}单独记住配色</p></div><select className="settings-select" aria-label="明暗配色" disabled={busy} value={prefs[palette]} onChange={e => void prefer({ [palette]: e.target.value as Preferences["theme"] })}><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div>}
-    {!liquidGlass && <PalettePicker appearance={appearance} prefs={prefs} disabled={busy} onChange={patch => void prefer(patch)} />}
+    {(appearance === 'neumorphic' || appearance === 'gradient') && <PalettePicker appearance={appearance} prefs={prefs} disabled={busy} onChange={patch => void prefer(patch)} />}
     <div className="settings-row"><div><strong>角色表现</strong><p>{prefs.characterMode === "expressive" ? "试试把鼠标移到小恐龙身上，点它打个招呼" : prefs.characterMode === "simple" ? "关键状态动作和偶尔眨眼" : prefs.characterMode === "static" ? "保留角色，使用静态姿态" : "保留品牌图标和 Wi-Fi 轨道"}</p></div>
       <div className="mascot-option">{mascot("online", true)}<select className="settings-select" aria-label="角色表现" value={prefs.characterMode} onChange={e => void prefer({ characterMode: e.target.value as Preferences["characterMode"] })}>
         <option value="expressive">生动</option><option value="simple">简约</option><option value="static">静态</option><option value="off">关闭</option>
@@ -729,24 +1008,40 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
           {appearance !== 'gradient' && onlineSettings?.configured && <p className="presence-summary" role="status" title="合计参与统计的新旧版微连，同一安装只计一次"><Radio size={15} />{presenceSummary}</p>}
           <section className={`connection-banner ${connected ? 'connected' : ''}`} aria-label="网络状态" data-phase={recovery || state}>
             {appearance === 'gradient' && <RiverArtwork/>}
-            {appearance === 'glass' && <MistArtwork/>}
             <div className="banner-content">
               <div className="banner-statuses">
-                <div className="badge status-badge"><span className={`status-dot ${inProgress ? 'pulse' : ''}`} />{recovery ? recoveryTitle : statusLabels[state]}</div>
+                <div className="badge status-badge"><span className={`status-dot ${inProgress || (dorm && !recheckDorm) ? 'pulse' : ''}`} />{bannerStatus}</div>
                 {onlinePresence && <div className="badge status-badge" role="status"><span className="status-dot" />{onlinePresence.status === 'unavailable' ? '在线统计暂不可用' : onlinePresence.stale ? '在线统计同步中' : '反馈服务器已连接'}</div>}
               </div>
-              <h2>{recovery ? recoveryTitle : connected ? (portalOverview?.status === 'ready' && portalOverview.name ? portalGreeting(portalOverview.name) : '已就绪，探索更大的世界') : state === 'error' ? '别着急，再检查一下连接' : state === 'checking' ? '正在检查校园网登录状态' : state === 'disconnecting' ? '正在注销校园网' : state === 'connecting' ? '正在为你建立连接' : '下一站，畅快的校园生活'}</h2><p>{recovery ? (recovery === 'reconnecting' ? '已确认认证中断，正在尝试恢复' : '正在复核当前校园网的认证状态') : shortText(snapshot.connection.message || '连接校园网络后，使用你的账号完成认证')}</p><div className="banner-meta"><span><ShieldCheck size={14} />本地管理 · 安心连接</span><i /><span><EthernetPort size={14} />{connectionMedium}</span></div>
+              <h2>{bannerTitle}</h2>
+              <p>{bannerMessage}</p>
+              {guardPaused ? <div className="guard-resume">
+                <button type="button" className="button primary small" disabled={inProgress}
+                  onClick={() => void action(async () => setSnapshot(await api.setGuardPaused(false)))}><ShieldCheck size={15} />恢复守护</button>
+                {network?.activeMedium && <span><MediumIcon size={14} />{linkLabel}</span>}
+              </div> : quiet ? <div className="banner-meta"><span><Moon size={14} />{quietHint}</span></div>
+                : limitBanner && handoffActions ? handoffActions : <div className="banner-meta"><span><ShieldCheck size={14} />本地管理 · 安心连接</span><i /><span><MediumIcon size={14} />{connectionMedium}</span></div>}
             </div>{appearance === 'neumorphic' ? <div className="signal-console">{signal}</div> : signal}
           </section>
 
           {appearance === 'gradient' && <div className="stats-strip">
-            <div><EthernetPort/><div><span>网络类型</span><strong>{linkLabel}</strong></div></div>
+            <div><MediumIcon/><div><span>网络类型</span><strong>{linkLabel}</strong></div></div>
             <div><Monitor/><div><span>在线设备</span><strong>{deviceSummary}</strong></div></div>
             <div><Radio/><div><span>在线守护</span><strong className="presence-summary" role="status" title="合计参与统计的新旧版微连，同一安装只计一次">{!onlineSettings ? '统计服务暂不可用' : onlineSettings.configured ? presenceSummary : '统计服务未启用'}</strong></div></div>
           </div>}
           <div className="overview-grid">
             <section className={`card account-card ${canDisconnect ? 'session-card' : ''}`} aria-label={canDisconnect ? '校园网会话' : '校园网认证'}>
-              {!profile ? <div className="auth-checking" role="status">正在读取宜宾校区认证信息</div> : recovery ? <div className="auth-checking" role="status">
+              {!profile ? <div className="auth-checking" role="status">正在读取宜宾校区认证信息</div> : quiet ? <div className="auth-checking auth-unconfirmed" role="status">
+                <span className="auth-checking-icon"><Moon size={27} /></span>
+                <h2>夜间节能中</h2>
+                <p>{quietMessage}<br />{quietHint}</p>
+                <button type="button" className="button secondary small" disabled={inProgress} onClick={() => void checkNetwork()}><RefreshCw size={15} />重新检测</button>
+              </div> : dorm && !canDisconnect ? <div className="auth-checking auth-unconfirmed" role="status">
+                <span className="auth-checking-icon">{recheckDorm ? <CircleHelp size={27} /> : <LoaderCircle size={28} className="spin" />}</span>
+                <h2>{dorm.title}</h2>
+                <p>{recheckDorm ? '核验通过前不会提交认证或下线设备' : '核验期间无需重复连接'}</p>
+                {recheckButton}
+              </div> : recovery ? <div className="auth-checking" role="status">
                 <span className="auth-checking-icon"><LoaderCircle size={28} className="spin" /></span>
                 <h2>{recoveryTitle}</h2>
                 <p>{recovery === 'reconnecting' ? '认证恢复后会自动回到在线状态' : '正在查询当前设备是否已通过认证'}</p>
@@ -757,7 +1052,8 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
                 <dl className="session-details"><div><dt>在线设备</dt><dd className="portal-device-status">
                   <span>{deviceSummary}</span>
                   <button type="button" className="text-button" onClick={refreshPortal} disabled={!portalSession || portalRefreshing}>刷新设备</button>
-                  <button type="button" className="text-button" disabled={busy || !portalSession} onClick={() => portalSession && void action(() => api.openOnlineDevices(portalSession))}>查看在线设备<ExternalLink size={13} /></button>
+                  {limitBanner?.phase !== 'manual' && <button type="button" className="text-button" aria-haspopup="dialog" disabled={busy || !connected || !portalSession}
+                    onClick={() => portalSession && setDeviceSession({ id: portalSession, account: snapshot.sessionUsername, selected: selectedUser })}>查看在线设备<ChevronRight size={13} /></button>}
                 </dd></div><div><dt>所属校园</dt><dd>成都理工大学（宜宾校区）</dd></div><div><dt>认证状态</dt><dd className={connected ? 'session-status' : ''}>{connected ? <><span />已登录</> : state === 'disconnecting' ? '正在注销' : state === 'checking' ? '正在检查' : '待确认'}</dd></div><div><dt>网络类型</dt><dd>{linkLabel}</dd></div><div><dt>运营商</dt><dd>{network?.access === "free" ? "校内免费" : carrierName(currentUsername)}</dd></div><div><dt>当前账号</dt><dd>{currentUsername ? (<button type="button" className="text-button identity-button" aria-label="切换当前账号可见性" onClick={() => void toggleAccountVisibility()}>{snapshot.settings.accountVisibility === "full" ? currentUsername : maskAccount(currentUsername)}</button>) : '未确认'}</dd></div>{detectedPortalOrigin && <div><dt>认证入口</dt><dd title={detectedPortalOrigin}>{detectedPortalOrigin}</dd></div>}<div><dt>本机 IPv4</dt><dd>{localIpv4 ?? snapshot.connection.ip ?? "等待确认"}</dd></div><div><dt>上次检查</dt><dd>{snapshot.connection.checkedAt ? timeLabel(snapshot.connection.checkedAt) : "尚未检查"}</dd></div></dl>
                 <div className="session-actions"><button type="button" className="button secondary" disabled={inProgress || !profile} onClick={() => void checkNetwork()}><RefreshCw size={16} className={state === 'checking' || snapshot.connection.refreshing ? 'spin' : ''} />刷新状态</button><button type="button" className="button disconnect-button" disabled={inProgress} onClick={() => void action(async () => setSnapshot(await api.disconnect()))}>{state === 'disconnecting' ? <LoaderCircle size={16} className="spin" /> : <Power size={16} />}{state === 'disconnecting' ? '正在注销…' : '注销校园网'}</button></div>
                 {<div className="account-session-tools">
@@ -768,7 +1064,7 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
                 <p className="session-footnote">手动注销或托盘暂停会停止自动重连；再次连接成功或“恢复守护”后继续</p>
               </> : state === 'checking' ? <div className="auth-checking" role="status"><span className="auth-checking-icon"><LoaderCircle size={28} className="spin" /></span><h2>正在检查登录状态</h2><p>正在向校园网确认当前设备是否已认证<br />已登录时会自动显示在线状态</p><span>{profile?.name}</span></div> : awaitingConfirmation ? <div className="auth-checking auth-unconfirmed" role="status">
               <span className="auth-checking-icon"><CircleHelp size={27} /></span><h2>校园网状态待确认</h2>
-              <p>{shortText(snapshot.connection.message)}</p>
+              <p>{guidance?.message || shortText(snapshot.connection.message)}</p>
               <button type="button" className="button secondary small" disabled={inProgress} onClick={() => void checkNetwork()}><RefreshCw size={15} />重新检测</button>
               </div> : <>
               <div className="card-heading"><div className="section-title"><span className="icon-tile"><GraduationCap size={20} /></span><div><h2>连接校园网</h2><p>{hasHomeAccount ? '使用卡片上的账号完成认证' : '输入宜宾校区校园网账号与密码'}</p></div></div><span className="step-label">01 / CONNECT</span></div>
@@ -783,7 +1079,7 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
                   {(hasHomeAccount || snapshot.savedAccounts?.some(item => item.encrypted)) && <button type="button" className="text-button" disabled={inProgress} onClick={openAccountSwitcher}>登录其他账号<ChevronRight size={14} /></button>}
                   <button type="button" className="text-button" disabled={inProgress || !profile} onClick={() => void action(() => api.openPortal(profileId))}>打开认证页<ExternalLink size={12} /></button>
                 </div>
-                <button type="submit" className="button primary connect-button" disabled={inProgress}>{inProgress ? <LoaderCircle size={18} className="spin" /> : <Wifi size={19} />}{state === 'connecting' ? '正在连接…' : '连接校园网'}<ArrowRight size={17} /></button>
+                <button type="submit" className="button primary connect-button" disabled={connectDisabled}>{inProgress ? <LoaderCircle size={18} className="spin" /> : <Wifi size={19} />}{connectLabel}<ArrowRight size={17} /></button>
                 {(!hasHomeAccount || homeAccount.credentialStatus.message) && <div className="form-footnote"><ShieldCheck size={13} />{shortText(hasHomeAccount ? homeAccount.credentialStatus.message : credentialSummary)}</div>}
                 {homeAccount.credentialStatus.needsRetry && <button type="button" className="button secondary small credential-retry" disabled={busy} onClick={() => void (snapshot.selectedAccount ? retryAccountSave() : retrySavedCredentials())}><RefreshCw size={14} />{homeAccount.credentialStatus.storage === 'encrypted' ? '重试读取已保存密码' : '加密保存本次密码'}</button>}
               </form>
@@ -791,13 +1087,15 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
             </section>
 
             <aside className="overview-side">
-              <section className="card quick-card"><div className="compact-heading"><h2><Sparkles size={17} />连接偏好</h2><button title="更多设置" aria-label="更多设置" className="icon-button" onClick={() => setTab('network')}><MoreHorizontal size={18} /></button></div><div className="quick-setting"><div><strong>开机自启动</strong><p>{autoLaunchDescription}</p></div><Toggle label="开机自启动" checked={snapshot.settings.autoLaunch} onChange={value => void updateSettings({ autoLaunch: value })} disabled={inProgress || !snapshot.app.packaged} /></div><div className="quick-setting"><div><strong>启动后自动连接</strong><p>{needsStartupPassword ? '请先在网络管理保存账号密码' : '启动时先检测网络，确认未登录再认证'}</p></div><Toggle label="启动后自动连接" checked={snapshot.settings.autoConnect} onChange={value => void updateSettings({ autoConnect: value })} disabled={inProgress || !profile || needsStartupPassword} /></div><div className="quick-setting"><div><strong>断线自动重连</strong><p>成功连接后定期检测，确认断线时尝试恢复</p></div><Toggle label="断线自动重连" checked={snapshot.settings.autoReconnect} onChange={value => void updateSettings({ autoReconnect: value })} disabled={inProgress} /></div>
+              <section className="card quick-card"><div className="compact-heading"><h2><Sparkles size={17} />连接偏好</h2><button title="更多设置" aria-label="更多设置" className="icon-button" onClick={() => setTab('network')}><MoreHorizontal size={18} /></button></div>
+              {accessControls(true)}
+              <div className="quick-setting"><div><strong>开机自启动</strong><p>{autoLaunchDescription}</p></div><Toggle label="开机自启动" checked={snapshot.settings.autoLaunch} onChange={value => void updateSettings({ autoLaunch: value })} disabled={inProgress || !snapshot.app.packaged} /></div><div className="quick-setting"><div><strong>启动后自动连接</strong><p>{needsStartupPassword ? '请先在网络管理保存账号密码' : '启动时先检测网络，确认未登录再认证'}</p></div><Toggle label="启动后自动连接" checked={snapshot.settings.autoConnect} onChange={value => void updateSettings({ autoConnect: value })} disabled={inProgress || !profile || needsStartupPassword} /></div><div className="quick-setting"><div><strong>断线自动重连</strong><p>成功连接后定期检测，确认断线时尝试恢复</p></div><Toggle label="断线自动重连" checked={snapshot.settings.autoReconnect} onChange={value => void updateSettings({ autoReconnect: value })} disabled={inProgress} /></div>
               {windowsDesktop && <div className="quick-setting quick-efficiency">
                 <div><strong>效率模式</strong><p>进入托盘，继续守护校园网</p></div>
                 <Toggle label="效率模式" checked={snapshot.settings.efficiencyMode} disabled={efficiencyPending || (snapshot.settings.efficiencyMode && inProgress)} onChange={value => void updateHomeEfficiency(value)} />
               </div>}
               {intervalEditor}
-              <div className={`preference-tip guard-tip ${guardActive ? 'active' : guardPaused ? 'paused' : ''}`}><span /><p>{shortText(guardSummary)}</p></div></section>
+              <div className={`preference-tip guard-tip ${guardStyle}`}><span /><p>{guardMessage}</p></div></section>
               <OverviewSchemeCard name={profile?.name} protocol={profile && protocolLabel(profile.protocol)} version={profile?.version}
                 portal={detectedPortalOrigin} showAuthor={canDisconnect && !recovery}
                 onOpenAuthor={() => void action(() => api.openMaintainer())}
@@ -823,7 +1121,7 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
                 </div>
               </div>
             </div>
-            <div className="settings-row"><div><strong>添加其他账号</strong><p>选择宿舍运营商或粘贴完整账号，免费网会自动使用学号</p></div><button className="button secondary small" onClick={() => { openManager(); setManageUsername(""); setManageEditingUsername(true); }}>添加账号</button></div>
+            <div className="settings-row"><div><strong>添加其他账号</strong><p>可直接粘贴完整账号。首次添加纯学号时，默认主动连接免费网</p></div><button className="button secondary small" onClick={() => { openManager(); setManageUsername(""); setManageEditingUsername(true); }}>添加账号</button></div>
           </section>
           {guardCard}
           <Schedule quiet={prefs.quiet} update={quiet => void prefer({ quiet })}/>
@@ -879,7 +1177,16 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
           {windowsDesktop && <div className="settings-row"><div><strong>效率模式</strong><p>{snapshot.settings.minimizeToTray ? '关闭到托盘时释放界面内存，重新打开时恢复窗口' : '开启「关闭时最小化到托盘」后可使用'}</p></div><Toggle label="效率模式" checked={snapshot.settings.efficiencyMode} disabled={inProgress || !snapshot.settings.minimizeToTray} onChange={value => void updateSettings({ efficiencyMode: value })} /></div>}
         </section>
           <section className="card settings-card" aria-labelledby="diagnostics-title">
-            <div className="card-heading"><div className="section-title"><span className="icon-tile"><ArrowDownToLine size={20} /></span><div><h2 id="diagnostics-title">诊断与帮助</h2><p>远程排障用的脱敏信息</p></div></div></div>
+            <div className="card-heading"><div className="section-title"><span className="icon-tile"><ArrowDownToLine size={20} /></span><div><h2 id="diagnostics-title">诊断与帮助</h2><p>本机守护记录与诊断包</p></div></div></div>
+            <div className="settings-row"><div><strong>本机守护诊断</strong>
+              <p>仅记录事件时间、类别、网络类型和次数，不上传，也不加入诊断包</p>
+              <p>保留最近 48 小时，最多 4 MiB。关闭时自动清空</p>
+              {guardJournal === null ? <p role="status">无法读取诊断设置，请重新进入应用设置</p>
+                : guardJournal?.available === false && <p role="status">存储暂不可用，已暂停记录。请检查磁盘空间与权限后重试</p>}
+            </div><Toggle label="本机守护诊断" checked={Boolean(guardJournal?.enabled)} disabled={busy || !guardJournal}
+              onChange={enabled => void updateGuardJournal(enabled)} /></div>
+            <div className="settings-row"><div><strong>清空本机诊断记录</strong><p>保留当前开关状态和本次运行的活动日志</p></div>
+              <button type="button" className="button secondary small" disabled={busy || !guardJournal} onClick={() => void updateGuardJournal()}><Trash2 size={14} />清空诊断记录</button></div>
             <div className="settings-row"><div><strong>导出诊断包</strong><p>包含应用信息、网络概况与本次运行的脱敏日志，不含密码，分享前请检查内容</p></div><button className="button secondary small" disabled={inProgress} onClick={() => void action(async () => { const result = await api.exportDiagnostics(); if (!result.canceled) setToast({ message: '诊断包已导出。', error: false }); })}><ArrowDownToLine size={14} />导出诊断包</button></div>
           </section>
           <section className="card settings-card"><div className="card-heading"><div className="section-title"><span className="icon-tile"><ShieldCheck size={20}/></span><h2>隐私与统计</h2></div></div>
@@ -906,7 +1213,30 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
     </div>
 
     {toast && <div className={`toast ${toast.error ? 'error' : ''}`} role="alert">{toast.error ? <CircleHelp size={19} /> : <Check size={19} />}<span>{shortText(toast.message)}</span><button aria-label="关闭提示" onClick={() => setToast(null)}><X size={16} /></button></div>}
+    {devicesOpen && deviceSession && <Modal titleId="device-manager-title" className="device-manager" onClose={() => setDeviceSession(undefined)}>
+      <DeviceManager sessionId={deviceSession.id} profileId={profileId} onClose={() => setDeviceSession(undefined)} onChanged={refreshPortal} />
+    </Modal>}
     <FeedbackDialog open={feedbackOpen} foreground={Boolean(onlineForeground)} onClose={() => setFeedbackOpen(false)} onDraftChange={setFeedbackHasDraft} />
+    {upgradeDialog && <Modal titleId="upgrade-title" className="upgrade-reader" busy={confirmingUpgrade} onClose={() => void confirmUpgrade()}>
+      <header className="upgrade-hero">
+        <div className="upgrade-heading">
+          <div className="upgrade-version"><span>v{upgradeDialog.from}</span><ArrowRight size={15}/><strong>v{upgradeDialog.to}</strong></div>
+          <h2 id="upgrade-title" data-initial-focus tabIndex={-1}>微连已更新完成</h2>
+        </div>
+        <div className="upgrade-orbit">{prefs.characterMode === 'off' ? <Wifi size={44}/> : mascot('success')}<Sparkles size={17}/></div>
+        <button className="upgrade-close" aria-label="关闭更新说明" disabled={confirmingUpgrade} onClick={() => void confirmUpgrade()}><X size={17}/></button>
+      </header>
+      <div className="upgrade-content" role="region" aria-label="更新内容" tabIndex={0}>
+        {upgradeEntries(upgradeDialog.from, upgradeDialog.to).map(entry => <section key={entry.version} data-version={entry.version}>
+          <h3><span>v{entry.version}</span>{entry.title}</h3>
+          <ul>{entry.items.map(item => <li key={item}>{item}</li>)}</ul>
+        </section>)}
+      </div>
+      <footer className="upgrade-actions">
+        <button className="text-button" disabled={confirmingUpgrade} onClick={() => void confirmUpgrade(true)}><FileText size={15}/>查看开发日志<ChevronRight size={14}/></button>
+        <button className="button primary" disabled={confirmingUpgrade} onClick={() => void confirmUpgrade()}><Check size={16}/>知道了</button>
+      </footer>
+    </Modal>}
     {pending && noticeDialog && <Modal key={pending.keys[0]} titleId="announcement-dialog-title" onClose={deferNotices} className="notice-reader">
       <header className="notice-source">
         <span className="notice-emblem">{'source' in noticeDialog ? <GraduationCap size={22}/> : <Megaphone size={20}/>}</span>
@@ -932,7 +1262,12 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
       </footer>
     </Modal>}
     {inspectedLog && <ResponseDialog entry={inspectedLog} onClose={() => setInspectedLog(null)} />}
-    {help && <Modal titleId="help-title" onClose={() => setHelp(false)}><h2 id="help-title">使用帮助</h2><div className="help-step"><div><strong>接入校园网</strong><p>使用宿舍网线、WIFI-STU、原宿舍无线或 CDUTYB-WEB，首次连接宿舍网络时请先核实</p></div></div><div className="help-step"><div><strong>填写账号</strong><p>宿舍网使用完整账号，移动 @cm、联通 @cu、电信 @ct，免费网自动使用学号</p></div></div><div className="help-step"><div><strong>网络故障</strong><p>在活动日志查看网络变化，手动注销后可在网络管理恢复守护</p><p>网络服务投诉电话 0831-6166206 · 科教网络运维报修小程序</p></div></div><div className="modal-actions"><button className="button secondary" onClick={openPortal}>打开认证页</button><button className="button primary" onClick={() => setHelp(false)}>知道了</button></div></Modal>}
+    {help && <Modal titleId="help-title" onClose={() => setHelp(false)}><h2 id="help-title">使用帮助</h2>
+      <div className="help-step"><div><strong>接入校园网</strong><p>选「无线守护」会开启主动连接。宿舍 Wi-Fi 需由 Windows 保存。开放的 CDUTYB-WEB 可直接尝试连接，失败时再手动连接一次。可在「无线选项」关闭主动连接</p></div></div>
+      <div className="help-step"><div><strong>填写账号</strong><p>宿舍网使用完整账号，移动 @cm、联通 @cu、电信 @ct。免费网用纯学号和当前账号的密码认证。若提示待认证，请在首页点击「连接校园网」</p></div></div>
+      <div className="help-step"><div><strong>网络故障</strong><p>USB 共享上网时，浏览器可能打不开校方页面。请先在微连检测网络，查看活动日志。手动注销后可在网络管理恢复守护</p><p>网络服务投诉电话 0831-6166206 · 科教网络运维报修小程序</p></div></div>
+      <div className="modal-actions"><button className="button secondary" onClick={openPortal}>打开认证页</button><button className="button primary" onClick={() => setHelp(false)}>知道了</button></div>
+    </Modal>}
     {accountSwitchOpen && <Modal titleId="account-switch-title" className="account-switch-modal" onClose={() => setAccountSwitchOpen(false)} busy={busy} error={toast?.error ? shortText(toast.message) : undefined}>
       <h2 id="account-switch-title">登录其他账号</h2>
       <p>{profile?.name}</p>

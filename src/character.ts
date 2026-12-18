@@ -4,15 +4,20 @@ export type Pose = 'idle' | 'online' | 'checking' | 'connecting' | 'offline' | '
 export type Scene = Pose | 'welcome' | 'success' | 'restored' | 'letter' | 'notes';
 export type Gesture = 'wave' | 'wink' | 'wag';
 
-export function poseFor({ recovery, connection }: Pick<Snapshot, 'recovery' | 'connection'>): Pose {
-  if (connection.recoveryPhase === 'reconnecting' || recovery === 'reconnecting') return 'recovering';
-  if (recovery === 'waiting-wire' || recovery === 'waiting-address') return 'waiting';
-  if (recovery === 'quiet') return 'sleep';
-  if (connection.status === 'error' && !connection.awaitingConfirmation) return 'failed';
-  if (connection.status === 'connecting') return 'connecting';
-  if (connection.status === 'checking' || connection.awaitingConfirmation || recovery === 'checking') return 'checking';
+export function poseFor({ recovery, connection, deviceLimit, dormReadiness }: Pick<Snapshot, 'recovery' | 'connection' | 'deviceLimit' | 'dormReadiness'>): Pose {
   if (recovery === 'paused' || connection.reconnectPaused) return 'paused';
+  if (connection.recoveryPhase === 'reconnecting' || recovery === 'reconnecting') return 'recovering';
+  if (connection.status === 'connecting') return 'connecting';
   if (connection.status === 'connected') return 'online';
+  if (recovery === 'quiet') return 'sleep';
+  if (dormReadiness) return dormReadiness === 'unconfirmed' ? 'waiting' : 'checking';
+  if (recovery === 'waiting-address') return 'waiting';
+  if (deviceLimit?.active) {
+    if (deviceLimit.phase === 'recovering') return 'recovering';
+    return ['checking', 'verifying', 'releasing', 'confirming'].includes(deviceLimit.phase) ? 'checking' : 'waiting';
+  }
+  if (connection.status === 'error' && !connection.awaitingConfirmation) return 'failed';
+  if (connection.status === 'checking' || connection.awaitingConfirmation || recovery === 'checking') return 'checking';
   return connection.status === 'idle' && connection.checkedAt ? 'offline' : 'idle';
 }
 

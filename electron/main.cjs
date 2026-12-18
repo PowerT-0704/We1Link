@@ -11,13 +11,16 @@ const { OnlineService } = require('./online-service.cjs');
 const { Announcements } = require('./announcements.cjs');
 const { onlineOrigin } = require('./online-protocol.cjs');
 const { buildDiagnosticsReport } = require('./diagnostics-export.cjs');
+const { createGuardJournal } = require('./guard-journal.cjs');
 const { createNetworkWatcher } = require('./network-watch.cjs');
 const { WindowsNetworkObserver } = require('./windows-network.cjs');
 const { YibinService, YibinNetwork } = require('./yibin.cjs');
-const { createCampusWifiJoin } = require('./campus-wifi.cjs');
-const { openOnlineDevices } = require('./device-view.cjs');
+const { createWifiRoaming } = require('./campus-wifi.cjs');
+const { createDeviceManager } = require('./device-management.cjs');
+const { readManagedDevices, openOfficialDevices } = require('./device-browser.cjs');
 const { setIdentity, checkShortcuts } = require('./windows-identity.cjs');
 const { NoticeReminders } = require('./notice-reminders.cjs');
+const { UpgradeNotice } = require('./upgrade-notice.cjs');
 const { windowsNotifications } = require('./notice-windows.cjs');
 app.setName('微连 We1Link');
 setIdentity(app);
@@ -34,14 +37,15 @@ let previousTip = '';
 let service = null;
 let networkWatcher = null;
 let windowsObserver = null;
+let deviceManager = null;
 let tooltipTimer = null;
-let campusWifiTimer = null;
-let joinCampusWifi = null;
-let scheduleWifi = null;
+let roaming = null;
 let online = null;
 let announcements = null;
 let school = null;
 let reminders;
+let upgradeNotice;
+let guardJournal;
 let quitting = false;
 let startServices;
 let previewAppearance;
@@ -101,17 +105,26 @@ function registerIpc() {
     return result;
   });
   handle('getNoticeReminders', () => reminders.snapshot());
+  handle('getUpgradeNotice', () => upgradeNotice?.pending() ?? null);
+  handle('acknowledgeUpgrade', version => isMainWindowForeground() && Boolean(upgradeNotice?.acknowledge(version)));
   handle('deferNotices', token => reminders.defer(token));
   handle('getSchoolNotices', () => school.items);
   handle('readSchoolNotice', id => school.read(id));
   handle('schoolImage', (id, index) => school.image(service, id, index));
   handle('setGuardPaused', paused => service.setGuardPaused(paused));
+  handle('getGuardJournal', () => guardJournal.status());
+  handle('setGuardJournalEnabled', enabled => {
+    if (typeof enabled !== 'boolean') throw new Error('本机诊断开关无效。');
+    return guardJournal.setEnabled(enabled);
+  });
+  handle('clearGuardJournal', () => guardJournal.clear());
   handle('getSnapshot', () => service.snapshot());
   handle('getPortalOverview', (id, refresh) => isMainWindowForeground() ? service.getPortalOverview(id, refresh) : null);
-  handle('openOnlineDevices', id => {
-    if (!win.isVisible() || win.isMinimized()) throw new Error('请在连接概览查看在线设备。');
-    return openOnlineDevices(service, id, url => shell.openExternal(url));
-  });
+  handle('openOnlineDevices', id => deviceManager.list(id));
+  handle('openDevicePortal', id => deviceManager.open(id));
+  handle('prepareDeviceRemoval', (token, keys) => deviceManager.prepare(token, keys));
+  handle('removeDevices', confirmation => deviceManager.remove(confirmation));
+  handle('cancelDeviceManagement', () => deviceManager.cancel());
   handle('getOnlineSettings', () => ({ ...online.settings(), foreground: isMainWindowForeground(), cachedPresence: online.presenceSnapshot() }));
   handle('setOnlineParticipation', (enabled, scope) => {
     service.setPresenceChoice(enabled, scope);
@@ -159,10 +172,15 @@ function registerIpc() {
   handle('disconnect', () => service.disconnect());
   handle('checkStatus', () => service.checkStatus());
   handle('setNetworkMode', mode => service.setNetworkMode(mode));
-  handle('setWifiBehavior', behavior => {
-    const snapshot = service.setWifiBehavior(behavior);
-    void joinCampusWifi?.();
-    return snapshot;
+  handle('setWifiBehavior', behavior => service.setWifiBehavior(behavior));
+  handle('setWifiPreference', preference => service.setWifiPreference(preference));
+  handle('setSmartHandoff', enabled => service.setSmartHandoff(enabled));
+  handle('handoffAction', action => {
+    if (!isMainWindowForeground()) throw new Error('请在微连前台操作。');
+    return service.handoffAction(action, url => shell.openExternal(url));
+  });
+  handle('openWifiPermissions', () => {
+    if (windowsObserver) return shell.openExternal('ms-settings:privacy-location');
   });
   handle('rememberNetwork', () => service.rememberNetwork());
   handle('forgetNetwork', id => service.forgetNetwork(id));
@@ -242,30 +260,6 @@ function showWindow() {
 function trayAction(action) {
   Promise.resolve().then(action).catch(() => service.log('warning', '操作未完成，请打开主窗口检查当前设置。'));
 }
-function ipv4ToInt(value) {
-  const parts = String(value).split('.').map(Number);
-  if (parts.length !== 4 || parts.some(part => !Number.isInteger(part) || part < 0 || part > 255)) return 0;
-  return ((parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]) >>> 0;
-}
-function activeIPv4(portalUrl) {
-  // 优先选择与认证服务器同网段的活动网卡地址（锐捷适配器不上报客户端 IP）。
-  try {
-    const candidates = [];
-    for (const addresses of Object.values(os.networkInterfaces() || {})) {
-      for (const address of addresses || []) {
-        if (address.internal || (address.family !== 'IPv4' && address.family !== 4)) continue;
-        candidates.push({ address: address.address, netmask: address.netmask || '' });
-      }
-    }
-    const target = portalUrl ? new URL(portalUrl).hostname : '';
-    if (/^\d+\.\d+\.\d+\.\d+$/.test(target)) {
-      const targetValue = ipv4ToInt(target);
-      const same = candidates.find(item => item.netmask && (ipv4ToInt(item.address) & ipv4ToInt(item.netmask)) === (targetValue & ipv4ToInt(item.netmask)));
-      if (same) return same.address;
-    }
-    return candidates[0]?.address || '';
-  } catch { return ''; }
-}
 function formatDuration(milliseconds) {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000));
   if (seconds < 60) return `${seconds} 秒`;
@@ -273,14 +267,61 @@ function formatDuration(milliseconds) {
   if (minutes < 60) return `${minutes} 分钟`;
   return `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分`;
 }
-function trayTooltip(snapshot) {
-  if (snapshot.connection.status !== 'connected') return '微连 We1Link · 校园网连接工具';
-  let portalUrl = '';
-  try { portalUrl = service.profile().homepage; } catch { /* 方案异常时退回本机网卡地址 */ }
-  const ip = snapshot.connection.ip || activeIPv4(portalUrl);
+function trayDormState({ network, connection, recovery, dormReadiness }) {
+  if (connection.reconnectPaused || recovery === 'quiet' || network?.forgotten ||
+      network?.freeOnly || network?.access === 'free' || network?.access === 'dorm-wired' ||
+      ['connected', 'disconnecting'].includes(connection.status)) return;
+  return dormReadiness;
+}
+function trayGuardText(snapshot) {
+  if (!snapshot.settings.autoReconnect && !trayDormState(snapshot)) return '';
+  if (snapshot.connection.reconnectPaused) {
+    if (snapshot.connection.pauseReason === 'manual') return '已手动暂停守护';
+    if (snapshot.connection.pauseReason === 'logout') return '已手动注销';
+    return '守护已暂停，请查看活动日志';
+  }
+  if (snapshot.recovery === 'quiet') {
+    if (snapshot.quietReason === 'free-parameters') {
+      const seconds = snapshot.settings.reconnectIntervalSeconds;
+      return '夜间节能中 · 免费校园网认证参数暂不完整 · ' + (seconds > 300 ? '每 ' + seconds + ' 秒复核' : '每 5 分钟复核');
+    }
+    return snapshot.settings.reconnectIntervalSeconds > 300 ? '夜间节能中 · 低频检查' : '夜间节能中 · 每 5 分钟检查';
+  }
+  const dorm = trayDormState(snapshot);
+  if (dorm === 'identifying') return 'Windows 正在识别 WIFI-STU';
+  if (dorm === 'rechecking') return '正在重新核验 WIFI-STU 和校方认证入口';
+  if (dorm === 'unconfirmed') return '未能核验 WIFI-STU，请确认无线连接后重新核验';
+  const limit = snapshot.deviceLimit;
+  if (!limit?.active && snapshot.network?.access === 'dorm-wifi' && snapshot.network.label === 'WIFI-STU' &&
+      !snapshot.network.forgotten && snapshot.connection.status === 'idle' && snapshot.connection.checkedAt &&
+      !snapshot.connection.canDisconnect && !snapshot.connection.awaitingConfirmation && !snapshot.connection.recoveryPhase) {
+    return '已连接 WIFI-STU，尚未通过校园网认证';
+  }
+  if (!limit?.active) return '';
+  const retained = snapshot.connection.status === 'connected' && snapshot.connection.monitoring &&
+    snapshot.network?.activeMedium === 'wireless' && limit.medium === 'wired';
+  return (retained ? '无线守护中 · ' : '') + trayLimitText(limit);
+}
+function trayLimitText(limit) {
+  const target = limit.medium === 'wired' ? '有线' : '无线';
+  if (limit.phase === 'manual') return '设备数受限 · 手动处理中，重试已暂停';
+  if (limit.reason && !['waiting', 'checking', 'exhausted'].includes(limit.phase)) return limit.reason;
+  if (limit.phase === 'exhausted') return `设备数仍受限，已停止${target}重试，继续检测`;
+  if (limit.phase === 'checking') return `正在核实${target}认证状态`;
+  if (limit.retryAt === null || limit.retryAt <= Date.now()) return `设备数受限，等待核实${target}认证状态`;
+  // Tray updates follow snapshots, so show an absolute time instead of a stale countdown.
+  const when = new Date(limit.retryAt).toLocaleTimeString('zh-CN', { hour12: false });
+  return `设备数受限 · ${when} 重试${target} ${limit.attempts + 1}/${limit.maxAttempts}` +
+    (limit.canAssist ? ' · 可在主窗口手动处理' : '');
+}
+function trayTooltip(snapshot, guardText) {
+  if (snapshot.connection.status !== 'connected') return '微连 We1Link · ' + (guardText || '校园网连接工具');
+  // Only display the interface verified for this session, never the first OS adapter (e.g. USB).
+  const ip = snapshot.connection.ip;
   const since = typeof snapshot.connection.since === 'string' ? Date.parse(snapshot.connection.since) : NaN;
   const duration = Number.isFinite(since) ? formatDuration(Date.now() - since) : '';
-  return ['微连 We1Link · 已连接', ip ? `IP ${ip}` : '', duration ? `在线 ${duration}` : ''].filter(Boolean).join(' ｜ ');
+  const medium = snapshot.network?.activeMedium === 'wireless' ? snapshot.network.label : snapshot.network?.activeMedium === 'wired' ? '宿舍有线' : '';
+  return ['微连 We1Link · 已连接', medium, guardText, ip ? `IP ${ip}` : '', duration ? `在线 ${duration}` : ''].filter(Boolean).join(' ｜ ');
 }
 function updateTray(snapshot) {
   if (!tray || tray.isDestroyed()) return;
@@ -294,18 +335,25 @@ function updateTray(snapshot) {
   }
   const busy = snapshot.connection.refreshing || ['checking', 'connecting', 'disconnecting'].includes(snapshot.connection.status);
   const connected = snapshot.connection.status === 'connected';
-  const tip = trayTooltip(snapshot);
+  const dorm = trayDormState(snapshot);
+  const limit = snapshot.deviceLimit?.active && !dorm ? snapshot.deviceLimit : undefined;
+  const canConnect = dorm ? dorm === 'unconfirmed' : !limit || ['waiting', 'exhausted'].includes(limit.phase);
+  const connectLabel = dorm === 'unconfirmed' ? '重新核验' : limit?.phase === 'waiting' ? '立即重试' :
+    limit?.phase === 'exhausted' ? '重新检测' : '连接校园网';
+  const guardText = trayGuardText(snapshot);
+  const tip = trayTooltip(snapshot, guardText);
   if (tip !== previousTip) { tray.setToolTip(tip); previousTip = tip; }
-  const key = [busy, connected, snapshot.connection.reconnectPaused, snapshot.settings.autoReconnect,
+  const key = [busy, connected, guardText, canConnect, connectLabel, snapshot.connection.reconnectPaused, snapshot.settings.autoReconnect,
     snapshot.settings.profileId, snapshot.connection.canDisconnect, (snapshot.selectedAccount?.credentialStatus ?? snapshot.credentialStatus).available].join('|');
   if (key === menuKey) return;
   menuKey = key;
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: '打开微连 We1Link', click: showWindow },
+    ...(guardText ? [{ label: guardText, enabled: false }] : []),
     { type: 'separator' },
     { label: '查询认证状态', enabled: !busy && Boolean(snapshot.settings.profileId), click: () => trayAction(() => service.checkStatus()) },
-    { label: snapshot.connection.reconnectPaused ? '恢复守护' : '暂停守护', enabled: snapshot.connection.reconnectPaused || (snapshot.settings.autoReconnect && connected), click: () => trayAction(() => service.setGuardPaused(!service.reconnectPaused)) },
-    { label: '连接校园网', enabled: !busy && Boolean(snapshot.settings.profileId) && !snapshot.connection.canDisconnect && (snapshot.selectedAccount?.credentialStatus ?? snapshot.credentialStatus).available, click: () => trayAction(() => service.connectCurrent()) },
+    { label: snapshot.connection.reconnectPaused ? '恢复守护' : '暂停守护', enabled: snapshot.connection.reconnectPaused || (snapshot.settings.autoReconnect && (connected || snapshot.recovery === 'quiet' || Boolean(dorm) || snapshot.deviceLimit?.active === true)), click: () => trayAction(() => service.setGuardPaused(!service.reconnectPaused)) },
+    { label: connectLabel, enabled: canConnect && !busy && Boolean(snapshot.settings.profileId) && !snapshot.connection.canDisconnect && (snapshot.selectedAccount?.credentialStatus ?? snapshot.credentialStatus).available, click: () => trayAction(() => service.connectCurrent()) },
     { label: '断开认证', enabled: !busy && snapshot.connection.canDisconnect, click: () => trayAction(() => service.disconnect()) },
     { type: 'separator' },
     { label: '退出微连 We1Link', click: () => { quitting = true; app.quit(); } },
@@ -343,6 +391,7 @@ function createWindow(visibleAtStart) {
   let presenceForeground = false;
   const reportForeground = () => {
     const foreground = isMainWindowForeground(window);
+    if (!isMainWindowVisible(window)) deviceManager?.cancel();
     if (!service.appInfo.needsOnboarding) {
       reminders.setForeground(foreground);
       announcements?.setWindowState(isMainWindowVisible(window), foreground);
@@ -353,7 +402,7 @@ function createWindow(visibleAtStart) {
   };
   for (const event of ['focus', 'blur', 'show', 'hide', 'minimize', 'restore']) window.on(event, reportForeground);
   window.on('focus', () => {
-    if (service && !service.appInfo.needsOnboarding) void service.refreshForegroundStatus(() => isMainWindowForeground(window)).catch(() => {});
+    if (service && !service.appInfo.needsOnboarding) void service.refreshOnFocus(() => isMainWindowForeground(window)).catch(() => {});
   });
   window.on('close', event => {
     if (quitting || service.appInfo.needsOnboarding || !service.settings.minimizeToTray || !tray || tray.isDestroyed()) {
@@ -367,7 +416,8 @@ function createWindow(visibleAtStart) {
       window.hide();
     }
   });
-  window.on('closed', () => { win = null; reminders.setForeground(false); announcements?.setWindowState(false, false); });
+  window.webContents.on('render-process-gone', () => deviceManager?.cancel());
+  window.on('closed', () => { deviceManager?.cancel(); win = null; reminders.setForeground(false); announcements?.setWindowState(false, false); });
   if (devUrl) window.loadURL(devUrl.href); else window.loadFile(indexPath);
   applyWindowGlass();
   return window;
@@ -376,7 +426,29 @@ function createWindow(visibleAtStart) {
 if (!isPrimary) app.quit();
 else {
   app.on('second-instance', showWindow);
-  app.on('before-quit', () => { quitting = true; clearInterval(campusWifiTimer); if (tooltipTimer) { clearInterval(tooltipTimer); tooltipTimer = null; } reminders?.dispose(); announcements?.dispose(); online?.dispose(); networkWatcher?.stop(); windowsObserver?.stop(); service?.dispose(); });
+  let shutdown = 'idle';
+  app.on('before-quit', event => {
+    if (shutdown === 'done') return;
+    if (guardJournal) event.preventDefault();
+    if (shutdown === 'flushing') return;
+    shutdown = 'flushing';
+    quitting = true;
+    deviceManager?.cancel();
+    roaming?.dispose();
+    if (tooltipTimer) { clearInterval(tooltipTimer); tooltipTimer = null; }
+    reminders?.dispose(); announcements?.dispose(); online?.dispose();
+    networkWatcher?.stop(); windowsObserver?.stop(); service?.dispose();
+    if (!guardJournal) return;
+    // Allow the final local batch to finish without letting storage problems block exit.
+    const finish = () => {
+      if (shutdown === 'done') return;
+      shutdown = 'done';
+      clearTimeout(timeout);
+      app.quit();
+    };
+    const timeout = setTimeout(finish, 1000);
+    guardJournal.close().then(finish, finish);
+  });
   app.on('window-all-closed', () => { if (!tray || quitting) app.quit(); });
   app.on('activate', showWindow);
   app.whenReady().then(() => {
@@ -403,6 +475,11 @@ else {
       windowsObserver = new WindowsNetworkObserver(observerPath);
     }
     service = new YibinService({
+      devicePreflight: !offline && Boolean(windowsObserver),
+      deviceHandoff: app.isPackaged && !isolatedData && windowsObserver
+        ? require('./device-handoff.cjs').createDeviceHandoff(windowsObserver) : undefined,
+      deviceReader: !app.isPackaged && !isolatedData && windowsObserver
+        ? require('./device-inspector.cjs').readDeviceList : undefined,
       confirmDorm: async adapter => {
         if (!win || !isMainWindowVisible()) return false;
         const result = await dialog.showMessageBox(win, {
@@ -431,6 +508,9 @@ else {
     ]));
     for (const message of shortcutMessages) service.log(message.startsWith('已备份') ? 'info' : 'warning', message, false);
     const directory = app.getPath('userData');
+    guardJournal = createGuardJournal({ directory });
+    service.on('guard-event', (code, medium) => guardJournal.record(code, medium));
+    if (app.isPackaged) upgradeNotice = new UpgradeNotice({ directory, resources: process.resourcesPath, version: app.getVersion(), freshInstall });
     const send = (channel, ...args) => {
       if (win && !win.isDestroyed()) win.webContents.send(channel, ...args);
     };
@@ -460,12 +540,25 @@ else {
       service.publish();
     });
     service.prepareWelcome(online.participating);
+    deviceManager = createDeviceManager(service, {
+      read:readManagedDevices, official:openOfficialDevices,
+      parent:() => win, visible:isMainWindowVisible, foreground:isMainWindowForeground,
+      writable:Boolean(app.isPackaged && windowsObserver && !isolatedData),
+      progress:results => {
+        if (isMainWindowVisible()) win.webContents.send('campus:device-progress', results);
+      },
+    });
+    service.beforeAutomaticRelease = () => {
+      deviceManager.cancel();
+      return !deviceManager.busy;
+    };
     configureSession(); registerIpc();
     const openedAtLogin = process.argv.includes('--autostart') || (process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin);
     createWindow(!openedAtLogin || service.appInfo.needsOnboarding);
     tray = new Tray(iconImage().resize({ width: 20, height: 20 }));
     tray.on('double-click', showWindow);
     service.on('snapshot', snapshot => {
+      deviceManager.invalidate();
       if (snapshot.connection.status === 'connected' && !tooltipTimer) {
         tooltipTimer = setInterval(() => updateTray(service.snapshot()), 60000);
         tooltipTimer.unref?.();
@@ -473,7 +566,7 @@ else {
         clearInterval(tooltipTimer);
         tooltipTimer = null;
       }
-      scheduleWifi?.();
+      roaming?.update();
       if (!snapshot.app.needsOnboarding) {
         online.updateGuard(snapshot);
         announcements?.setScope(snapshot);
@@ -493,23 +586,15 @@ else {
       void announcements?.refresh();
       updateTray(initialSnapshot);
       if (windowsObserver) {
-        joinCampusWifi = createCampusWifiJoin(() => !quitting && service.shouldJoinCampusWifi(), undefined, () => service.wifiCandidates());
-        service.on('wifi-ready', () => { void joinCampusWifi(); scheduleWifi(); });
-        scheduleWifi = () => {
-          if (quitting || !service.shouldJoinCampusWifi()) {
-            clearTimeout(campusWifiTimer);
-            campusWifiTimer = null;
-            return;
-          }
-          if (campusWifiTimer) return;
-          campusWifiTimer = setTimeout(() => { campusWifiTimer = null; void joinCampusWifi(); scheduleWifi(); }, service.savingPower() ? 300000 : 30000);
-          campusWifiTimer.unref?.();
-        };
-        scheduleWifi();
+        roaming = createWifiRoaming({
+          observer: windowsObserver, policy: () => service.wifiPolicy(),
+          report: (phase, target, reason) => service.reportWifi(phase, target, reason),
+        });
+        service.on('wifi-ready', () => roaming.update(true));
+        service.on('wifi-state', () => roaming.update());
         windowsObserver.on('change', () => {
           void service.onNetworkChanged().catch(() => {});
-          void joinCampusWifi();
-          scheduleWifi();
+          roaming.update();
         });
         windowsObserver.on('route', () => { void service.onNetworkChanged({ routeOnly: true }).catch(() => {}); });
         service.startBrowserSync();
@@ -520,7 +605,7 @@ else {
       }
 
       void service.initialize().catch(() => service.log('warning', '启动状态检查未完成，请点击检测网络重试。'));
-      powerMonitor.on('suspend', () => { service.suspendNetwork?.(); online.setSuspended(true); announcements?.suspend(); });
+      powerMonitor.on('suspend', () => { deviceManager.cancel(); service.suspendNetwork?.(); roaming?.update(); online.setSuspended(true); announcements?.suspend(); });
       powerMonitor.on('resume', () => {
         // Wait for the refreshed guard scope before resuming heartbeats.
         online.updateGuard({ connection: { monitoring: false } });
@@ -528,6 +613,7 @@ else {
         void announcements?.resume();
         windowsObserver?.refresh();
         void (service.resumeNetwork?.() ?? service.refreshStatus()).then(snapshot => online.updateGuard(snapshot)).catch(() => {});
+        roaming?.update(true);
       });
     };
     if (service.appInfo.needsOnboarding) updateTray(service.snapshot());

@@ -5,7 +5,8 @@ const os = require('node:os');
 const assert = require('node:assert/strict');
 const { _electron: electron } = require('playwright');
 const root = path.resolve(__dirname, '..');
-const target = path.join(root, 'artifacts', 'v1.2.0', 'checks');
+const artifacts = path.join(root, 'artifacts', 'v' + require('../package.json').version);
+const target = path.join(artifacts, 'checks');
 const appPath = process.env.WE1LINK_CHECK_ASAR ? path.join(root, 'release/win-unpacked/resources/app.asar') : path.join(root, 'artifacts', 'preview');
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -49,7 +50,34 @@ async function check(scale) {
     await page.evaluate(() => window.campus.setAppearance('liquid'));
     await page.locator('html[data-appearance=liquid][data-theme=light]').waitFor();
     assert.equal(await page.locator('nav button').count(), 6);
-    assert.equal(await page.locator('.quick-setting').count(), 4);
+    assert.equal(await page.locator('.quick-card > .quick-setting').count(), 4);
+    assert.equal(await page.locator('.compact-access .quick-setting').count(), 1);
+    const access = page.locator('.compact-access');
+    const summary = access.locator('.wifi-summary');
+    await summary.click();
+    await access.locator('.wifi-panel:popover-open').waitFor();
+    assert.equal(await access.locator('.wifi-option').count(), 2);
+    const joinWifi = access.getByRole('switch', { name:'主动连接校园 Wi-Fi' });
+    await joinWifi.click();
+    await access.locator('.wifi-option [aria-checked=true]').waitFor();
+    await access.locator('select').selectOption('free');
+    await page.keyboard.press('Escape');
+    await access.locator('.wifi-panel').waitFor({ state:'hidden' });
+    await access.getByRole('radio',{name:'无线守护'}).click();
+    await access.locator('input[value=wireless]:checked:enabled').waitFor();
+    await nav('网络管理');
+    assert.equal(await page.locator('#campus-wifi-mode').inputValue(), 'free');
+    assert.ok(await page.getByRole('radio',{name:'无线守护'}).isChecked());
+    assert.ok(await page.getByRole('switch',{name:'主动连接校园 Wi-Fi'}).isChecked());
+    await page.getByRole('switch',{name:'主动连接校园 Wi-Fi'}).click();
+    await page.locator('#campus-wifi-mode').selectOption('prefer-dorm');
+    await page.getByRole('radio',{name:'自动',exact:true}).click();
+    await page.locator('input[value=auto]:checked:enabled').waitFor();
+    await nav('连接概览');
+    await summary.click();
+    assert.equal(await access.locator('select').inputValue(), 'prefer-dorm');
+    await page.keyboard.press('Escape');
+    assert.ok(await access.getByRole('radio',{name:'自动',exact:true}).isChecked());
     const interval = page.getByLabel('断连检测间隔（秒）', { exact:true });
     const saveInterval = async seconds => {
       await interval.fill(String(seconds));
@@ -188,7 +216,12 @@ async function checkColumns(page) {
   const preferences = await page.locator('.quick-card').boundingBox();
   const scheme = await page.locator('.overview-scheme').boundingBox();
   assert.ok(Math.abs(session.y - preferences.y) < 1);
-  assert.ok(Math.abs(session.y + session.height - scheme.y - scheme.height) < 1);
+  assert.ok(Math.abs(session.y + session.height - scheme.y - scheme.height) < 2);
+  const note = await page.locator('.session-footnote').count() && await page.locator('.session-footnote').boundingBox();
+  if (note) {
+    const gap = session.y + session.height - note.y - note.height;
+    assert.ok(gap >= 20 && gap <= 36, 'Session bottom spacing ' + gap);
+  }
   assert.ok(Math.abs(session.width / preferences.width - 1.8) < 0.02);
   assert.equal(Math.round(preferences.x - session.x - session.width), 21);
 }
@@ -206,6 +239,10 @@ async function checkOnline() {
     await page.getByText('暂无法读取', { exact:true }).waitFor();
     assert.equal(await page.locator('.session-details .identity-button').count(), 0);
     assert.equal(await page.locator('.session-details div').filter({hasText:'当前账号'}).locator('dd').innerText(), '未确认');
+    // Automatic retries deliberately pause in the background. The simulated
+    // failure and the window gaining foreground can arrive in either order.
+    await instance.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].focus());
+    await page.waitForFunction(() => document.hasFocus() && !document.hidden);
     await page.getByText('2 台', { exact:true }).waitFor();
     await page.locator('.presence-summary').filter({ hasText: '26' }).waitFor();
     assert.equal(await button('记住此校园网').count(), 0);

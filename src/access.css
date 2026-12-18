@@ -1,0 +1,97 @@
+/* The overview and the full settings page share the same controls. */
+.access-controls { min-width:0; }
+.access-controls .access-mode { flex-wrap:wrap; }
+.access-controls .settings-row > div:first-child { min-width:130px; }
+.access-controls .settings-row .network-mode-picker { max-width:100%; }
+:root[data-appearance] .compact-access .access-mode { gap:8px; align-items:stretch; padding:8px 0 12px; border-top:0; }
+.compact-access .access-mode > div:first-child { width:100%; display:flex; flex-wrap:wrap; justify-content:space-between; gap:5px; align-items:center; }
+.compact-access .access-mode > div:first-child > p { width:100%; }
+:root[data-appearance] .compact-access .network-mode-picker {
+  display:grid; width:100%; grid-template-columns:repeat(3,minmax(0,1fr)); text-align:center;
+  border-radius:11px; padding:3px; background:color-mix(in srgb,var(--sub) 7%,transparent); gap:0;
+}
+:root[data-appearance] .compact-access .network-mode-picker label span {
+  padding:0 2px; min-height:30px; display:flex; align-items:center; justify-content:center; gap:4px; border-radius:8px; font-size:11px;
+}
+:root[data-appearance] .compact-access .network-mode-picker label svg { display:none; }
+:root[data-appearance] .compact-access .quick-setting { padding:9px 0; min-height:0; gap:7px; }
+:root[data-appearance] .compact-access :is(.settings-field-label,strong) { font-size:12px; font-weight:500; }
+.compact-access { border-bottom:1px solid var(--border); container-type:inline-size; }
+:root[data-appearance] .quick-card .compact-access ~ .quick-setting { padding:11px 0; }
+
+.wifi-summary {
+  color:var(--accent); background:var(--tint); border:1px solid var(--border); border-radius:10px;
+  padding:4px 7px; display:flex; align-items:center; gap:5px; font-size:11px; line-height:16px;
+  white-space:nowrap; margin-left:auto;
+}
+.wifi-summary:is(:hover,[aria-expanded=true]) { border-color:var(--accent); }
+.wifi-summary[aria-expanded=true] svg:last-child { transform:rotate(180deg); }
+@container (width < 224px) {
+  .wifi-summary { padding-inline:4px; gap:3px; font-size:10px; }
+  .wifi-summary svg:first-child { display:none; }
+}
+.wifi-summary[aria-expanded=false] + .wifi-panel { opacity:0; }
+.wifi-panel {
+  position:fixed; margin:0; inset:auto; width:min(326px,calc(100vw - 20px)); max-height:calc(100dvh - 92px);
+  padding:13px 17px 16px; border:1px solid var(--border); border-radius:17px;
+  background:var(--surface); color:var(--ink); box-shadow:var(--menu-shadow);
+  overflow:auto; overscroll-behavior:contain; -webkit-app-region:no-drag;
+}
+.wifi-heading,.wifi-option,.wifi-heading h3 { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.wifi-heading h3 { font-size:14px; }
+.wifi-heading h3 svg { color:var(--accent); }
+.wifi-option { min-height:49px; }
+.wifi-option + .wifi-option { border-top:1px solid var(--border); }
+:root[data-appearance] .wifi-panel .wifi-option :is(strong,.settings-field-label) { color:var(--ink); }
+:root[data-appearance] .wifi-panel .settings-select { width:116px; max-width:55%; height:33px; min-height:33px; font-size:12px; padding-block:0; }
+:root[data-appearance] .wifi-panel > p { background:var(--tint); border-radius:10px; color:var(--sub); font-size:11px; line-height:1.6; padding:8px 10px; margin:4px 0 0; }
+.handoff-setting { border-block:1px solid var(--border); padding:16px 0; }
+.handoff-switch,.handoff-setting dl div { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.handoff-switch strong { color:var(--ink); font-size:12px; font-weight:500; }
+.handoff-setting p { font-size:11px; line-height:1.65; margin-top:5px; }
+.handoff-setting dl { display:grid; gap:7px; margin:10px 0 0; font-size:11px; }
+.handoff-setting dt,.handoff-setting .handoff-proof { display:flex; align-items:center; gap:6px; }
+.handoff-setting dt svg { color:var(--sub); }
+.handoff-setting dd { display:flex; align-items:center; gap:5px; margin:0; color:var(--sub); white-space:nowrap; }
+.handoff-setting dd::before { content:""; width:5px; height:5px; border-radius:50%; background:currentColor; }
+:root[data-appearance] .handoff-setting [data-status=supported] { color:var(--accent); }
+:root[data-appearance] .handoff-setting :is([data-status=ready],.handoff-proof) { color:#127153; }
+:root[data-theme=dark] .handoff-setting :is([data-status=ready],.handoff-proof) { color:#79dfb4; }
+:root[data-appearance] .handoff-setting [data-status=failed] { color:var(--warn); }
+.wifi-panel .handoff-setting { border-bottom:none; padding:12px 0 10px; }
+.handoff-actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:14px; }
+.handoff-actions .button.small { font-size:11px; }
+.handoff-actions .text-button { min-height:30px; }
+/* Focus moves should scroll the page, never the clipped decorative banner. */
+:root:not([data-appearance=neumorphic]) .connection-banner:has(.handoff-actions) { overflow:clip; }
+.guard-tip p,.connection-banner:has(.handoff-actions) .status-badge { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+@media (max-width:900px) {
+  :root[data-appearance=liquid] .connection-banner:has(.handoff-actions) .banner-content { max-width:62%; }
+  .handoff-actions { gap:8px; }
+  .handoff-actions .button.small { padding-inline:8px; }
+}
+:root[data-appearance=neumorphic] .wifi-panel { box-shadow:var(--raised),0 12px 35px #11274326; }
+:root[data-appearance=gradient] .wifi-panel { border-top:3px solid var(--accent); }
+:root:is([data-appearance=liquid],[data-appearance=glass]) .wifi-panel {
+  background:color-mix(in srgb,var(--surface) 96%,transparent); backdrop-filter:blur(16px);
+  box-shadow:inset 0 1px var(--flare,#fff),0 12px 38px #1834582b;
+}
+@media (prefers-reduced-transparency:reduce),(forced-colors:active) {
+  :root[data-appearance] .wifi-panel { background:var(--surface); backdrop-filter:none; }
+}
+
+/* Keep both columns flush. Distribute any spare height among the actual
+   status rows so actions and the footnote always follow the last check. */
+@media (width > 900px) {
+  .overview-grid > .account-card { display:flex; flex-direction:column; }
+  .account-card > .session-details { display:grid; grid-auto-rows:minmax(37px,auto); flex:1 0 auto; }
+  .account-card > .auth-checking { flex:1 0 auto; }
+  .account-card > form { display:flex; flex-direction:column; justify-content:space-evenly; flex:1 0 auto; }
+  .account-card > form > .credential-retry { align-self:flex-start; }
+  .overview-grid .overview-side > .overview-scheme { flex-grow:1; display:flex; flex-direction:column; }
+  .overview-grid .overview-scheme > .text-button { align-self:flex-start; margin-top:auto; padding-top:9px; }
+}
+@media (max-width:800px) {
+  .access-controls .settings-row { flex-wrap:wrap; }
+  .access-controls .settings-row > div:first-child { flex-basis:100%; }
+}

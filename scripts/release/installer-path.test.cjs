@@ -28,6 +28,8 @@ test('native NSIS helper appends one application directory and rejects incomplet
     ['D:\\Applications', 'D:\\Applications\\Campus Link'],
     ['D:\\Applications\\', 'D:\\Applications\\Campus Link'],
     ['D:\\Campus Link', 'D:\\Campus Link'],
+    ['D:\\Campus Link ', 'D:\\Campus Link'],
+    ['D:\\中文 路径\\Campus Link  \\', 'D:\\中文 路径\\Campus Link'],
     ['D:\\Campus Link\\\\', 'D:\\Campus Link'],
     ['D:\\campus link', 'D:\\campus link'],
     ['D:\\CAMPUS LINK\\', 'D:\\CAMPUS LINK'],

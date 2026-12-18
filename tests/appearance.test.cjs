@@ -30,19 +30,22 @@ test('v1.0.1 preferences adopt existing colours without resetting quiet dates or
   assert.deepEqual(new Preferences(directory).value, { ...defaults(), ...old, theme:'light', characterMode:'expressive', gradientTheme:'dark', neumorphicTheme:'system' });
 });
 
-for (const retired of ['mint','apricot']) {
-  test('loading a retired neumorphic ' + retired + ' palette preserves every other preference', t => {
+for (const [key,retired] of [
+  ['neumorphicPalette','mint'], ['neumorphicPalette','apricot'],
+  ['glassPalette','pink'], ['glassPalette','violet'], ['glassPalette','mint'], ['glassPalette','apricot'],
+]) {
+  test('loading retired ' + key + ' ' + retired + ' preserves every other preference', t => {
     const directory = temporary(t);
     const file = path.join(directory, 'we1link.json');
     const old = {
       theme:'dark', neumorphicTheme:'system', gradientTheme:'light', glassTheme:'dark',
-      neumorphicPalette:retired, gradientPalette:'mint', glassPalette:'apricot',
+      neumorphicPalette:'pink', gradientPalette:'mint', glassPalette:'default', [key]:retired,
       characterMode:'static', reducedMotion:true, notices:'app',
       quiet:{ enabled:false, weekday:'22:05', weekend:'23:10', wake:'07:15', exceptions:{ '2026-12-31':'off' } },
     };
     fs.writeFileSync(file, JSON.stringify(old));
     const prefs = new Preferences(directory);
-    const expected = { ...old, neumorphicPalette:'default' };
+    const expected = { ...old, [key]:'default' };
     assert.deepEqual(prefs.value, expected);
     assert.throws(() => validatePreferences(old), /偏好选项无效/);
     assert.throws(() => prefs.save(old), /偏好选项无效/);
@@ -54,12 +57,23 @@ for (const retired of ['mint','apricot']) {
   });
 }
 
-test('neumorphic accepts three colours while gradient and glass retain all five', t => {
+test('retired glass and neumorphic colours migrate together without losing system mode', t => {
+  const directory = temporary(t);
+  const current = { ...defaults(), glassTheme:'system', gradientPalette:'apricot', notices:'off' };
+  const old = { ...current, glassPalette:'pink', neumorphicPalette:'mint' };
+  fs.writeFileSync(path.join(directory, 'we1link.json'), JSON.stringify(old));
+  const prefs = new Preferences(directory);
+  assert.deepEqual(prefs.value, current);
+  prefs.save(prefs.value);
+  assert.deepEqual(new Preferences(directory).value, current);
+});
+
+test('glass stays neutral alongside three neumorphic and five gradient colours', t => {
   const directory = temporary(t);
   const prefs = new Preferences(directory);
   for (const neumorphicPalette of ['default','pink','violet']) {
     for (const palette of ['default','pink','violet','mint','apricot']) {
-      const next = { ...prefs.value, neumorphicPalette, gradientPalette:palette, glassPalette:palette };
+      const next = { ...prefs.value, neumorphicPalette, gradientPalette:palette, glassPalette:'default' };
       prefs.save(next);
       assert.deepEqual(new Preferences(directory).value, next);
     }
@@ -68,7 +82,8 @@ test('neumorphic accepts three colours while gradient and glass retain all five'
 
 test('retired palette migration does not relax validation of unrelated or unknown values', t => {
   const directory = temporary(t);
-  for (const invalid of [{ neumorphicPalette:'unknown' }, { neumorphicPalette:'mint', gradientPalette:'unknown' }]) {
+  for (const invalid of [{ neumorphicPalette:'unknown' }, { neumorphicPalette:'mint', gradientPalette:'unknown' },
+    { glassPalette:'unknown' }, { glassPalette:'pink', glassTheme:'unknown' }]) {
     fs.writeFileSync(path.join(directory, 'we1link.json'), JSON.stringify({ ...defaults(), notices:'off', ...invalid }));
     assert.deepEqual(new Preferences(directory).value, defaults());
   }
@@ -108,7 +123,7 @@ for (const appearance of ['neumorphic','gradient','liquid','glass']) {
     assert.equal(initial.settings.appearance, 'neumorphic');
     initial.completeOnboarding({ appearance, reconnectIntervalSeconds:3, username:'20260001@ct', password:'example-only', rememberPassword:true });
     initial.savePreferences({ ...initial.snapshot().preferences, gradientTheme:'dark', neumorphicTheme:'system', glassTheme:'dark',
-      neumorphicPalette:'pink', gradientPalette:'mint', glassPalette:'apricot' });
+      neumorphicPalette:'pink', gradientPalette:'mint', glassPalette:'default' });
     for (const style of ['neumorphic','gradient','liquid','glass',appearance]) assert.equal(initial.setAppearance(style).settings.appearance, style);
     assert.throws(() => initial.setAppearance('invalid'));
     initial.dispose();
@@ -123,7 +138,7 @@ for (const appearance of ['neumorphic','gradient','liquid','glass']) {
     assert.equal(snapshot.preferences.glassTheme, 'dark');
     assert.equal(snapshot.preferences.neumorphicPalette, 'pink');
     assert.equal(snapshot.preferences.gradientPalette, 'mint');
-    assert.equal(snapshot.preferences.glassPalette, 'apricot');
+    assert.equal(snapshot.preferences.glassPalette, 'default');
     restored.dispose();
   });
 }
@@ -220,16 +235,29 @@ test('dinosaur follows recovery, checking and pause separately from connectivity
   assert.equal(pose('error', 'failed'), 'failed');
   assert.equal(pose('error', 'failed', { awaitingConfirmation:true }), 'checking');
   assert.equal(pose('idle', 'idle', { checkedAt:'example' }), 'offline');
-  for (const phase of ['waiting-wire', 'waiting-address']) assert.equal(pose('idle',phase),'waiting');
+  assert.equal(pose('idle','waiting-address'),'waiting');
 });
 
-test('primary and secondary text in both new themes reach 4.5:1 on solid surfaces', () => {
+test('quiet outages suppress stale handoff prompts while a working Wi-Fi keeps its online pose', () => {
+  const deviceLimit = { active:true, phase:'waiting', medium:'wired', attempts:4, maxAttempts:5 };
+  const pose = (status, recovery, flags = {}) => poseFor({ connection:{ status, ...flags }, recovery, deviceLimit });
+  assert.equal(pose('connected','idle'),'online');
+  assert.equal(pose('idle','idle'),'waiting');
+  assert.equal(pose('idle','quiet', { awaitingConfirmation:true }),'sleep');
+  assert.equal(pose('idle','quiet', { reconnectPaused:true }),'paused');
+  assert.equal(pose('connecting','reconnecting'),'recovering');
+  deviceLimit.active = false;
+  assert.equal(pose('idle','idle', { awaitingConfirmation:true }),'checking');
+  assert.equal(pose('idle','quiet'),'sleep');
+});
+
+test('primary and secondary text reach 4.5:1 on solid surfaces', () => {
   function luminance(hex) {
     const channels = hex.match(/../g).map(pair => parseInt(pair,16)/255)
       .map(v => v <= 0.04045 ? v/12.92 : ((v+0.055)/1.055)**2.4);
     return channels[0]*0.2126 + channels[1]*0.7152 + channels[2]*0.0722;
   }
-  for (const style of ['gradient','neumorphic']) {
+  for (const style of ['gradient','neumorphic','glass']) {
     const source = fs.readFileSync(path.join(__dirname,'../src',style+'.css'),'utf8');
     for (const mode of [0,1]) {
       const colour = key => {

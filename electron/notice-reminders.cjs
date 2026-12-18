@@ -22,6 +22,7 @@ class NoticeReminders {
     this.snoozed = new Set();
     this.live = new Map();
     this.foreground = false;
+    this.selected = null;
     this.batches = [];
     this.notified = new Set();
     this.muted = new Set();
@@ -151,26 +152,32 @@ class NoticeReminders {
     if (this.lastActivation?.token === token && Date.now() - this.lastActivation.time < 500) return;
     this.lastActivation = { token, time: Date.now() };
     this.batches = [batch, ...this.batches.filter(b => b !== batch)];
+    this.selected = null;
     this.snoozed.delete(token);
     this.onActivate();
     this.publish();
   }
 
   defer(token) {
-    if (this.snapshot().pending?.token !== token) return;
+    if (!this.foreground || this.snapshot().pending?.token !== token) return;
     for (const batch of this.batches) this.snoozed.add(batch.token);
     this.publish();
   }
 
   snapshot() {
     const unreadCount = [...this.lists.values()].reduce((sum, list) => sum + list.size, 0);
-    const batch = this.foreground && this.batches.find(b => !b.archive && !this.snoozed.has(b.token) &&
-      this.lists.has(b.source) && !this.live.get(b.token)?.waiting);
+    const eligible = b => !b.archive && !this.snoozed.has(b.token) && this.lists.has(b.source) && !this.live.get(b.token)?.waiting;
+    // Only the same unread item may stay open across blur. A retracted
+    // head must not silently advance to its successor in the background.
+    const current = this.selected && this.batches.find(b => b.token === this.selected.token &&
+      b.keys[0] === this.selected.key && eligible(b));
+    const batch = current || (this.foreground && this.batches.find(eligible));
     return { unreadCount, pending: batch ? { ...batch, keys: [...batch.keys] } : null };
   }
 
   publish() {
     const state = this.snapshot();
+    this.selected = state.pending && { token: state.pending.token, key: state.pending.keys[0] };
     const fingerprint = JSON.stringify(state);
     if (fingerprint === this.last) return;
     this.last = fingerprint;

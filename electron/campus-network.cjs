@@ -11,6 +11,7 @@ const { isNetworkId, types } = require('./windows-network.cjs');
 
 const modes = ['auto', ...types];
 const wifiBehaviors = ['authenticate', 'join'];
+const wifiPreferences = ['prefer-dorm', 'dorm', 'free'];
 const campusSsid = 'CDUTYB-WEB';
 const isCampusWifi = (profile, row) => profile === defaultProfile && row?.type === 'wireless' && row.label === campusSsid;
 const labels = { wired: '有线', wireless: '无线' };
@@ -22,10 +23,10 @@ const waitMessages = {
   'wireless-blocked': '请拔下网线后使用仅无线模式。',
   paused: '未找到能到达认证门户的无线网口。',
 };
-const emptyPreferences = () => ({ mode: 'auto', wifiBehavior: 'authenticate', records: [] });
-const keyOf = item => item.networkId + ':' + item.type;
+const emptyPreferences = () => ({ mode: 'auto', wifiBehavior: 'authenticate', wifiPreference: 'prefer-dorm', smartHandoff: true, records: [] });
+const keyOf = item => item.networkId + ':' + item.type + (item.type === 'wireless' ? ':' + item.label : '');
 // Windows may reuse a network ID across different wireless names.
-const sameNetwork = (left, right) => keyOf(left) === keyOf(right) && (left.type !== 'wireless' || left.label === right.label);
+const sameNetwork = (left, right) => keyOf(left) === keyOf(right);
 const sameAdapter = (left, right) => Boolean(left && right && sameNetwork(left, right) && left.index === right.index);
 const changed = () => new CampusError('网络已变化，请重新检测校园网。', 'NETWORK_CHANGED');
 
@@ -46,6 +47,11 @@ function readNetworkPreferences(value, profileExists) {
   return {
     mode: modes.includes(value.mode) ? value.mode : 'auto',
     wifiBehavior: wifiBehaviors.includes(value.wifiBehavior) ? value.wifiBehavior : 'authenticate',
+    ...(value.studentWifiBehavior === undefined ? {} : {
+      studentWifiBehavior: wifiBehaviors.includes(value.studentWifiBehavior) ? value.studentWifiBehavior : 'authenticate',
+    }),
+    wifiPreference: wifiPreferences.includes(value.wifiPreference) ? value.wifiPreference : 'prefer-dorm',
+    smartHandoff: value.smartHandoff === undefined || value.smartHandoff === true,
     records: records.filter(record => !ids.has(record.id) && ids.add(record.id)),
   };
 }
@@ -157,7 +163,8 @@ class CampusNetwork {
     if (!this.usable(scope)) throw changed();
     if (!sameAdapter(route, scope.adapter)) throw this.waitError(scope.mode);
     const localAddress = route.addresses.find(address => scope.adapter.addresses.includes(address));
-    if (!localAddress) throw changed();
+    if (!localAddress || (scope.pinned && (scope.adapter.ssid === campusSsid || scope.upgraded) &&
+        scope.localAddress && localAddress !== scope.localAddress)) throw changed();
     return { destination, localAddress };
   }
   requester(scope, profile, budget, onSourceAddress) {
@@ -185,6 +192,8 @@ class CampusNetwork {
       const remaining = Math.min(timeout || 10000, deadline - performance.now());
       if (remaining < 1) throw new CampusError('校园网状态检查超时。', 'TIMEOUT');
       onSourceAddress?.(localAddress);
+      if (options?.method === 'POST' && url.pathname.toLowerCase() === '/eportal/interface.do' &&
+          url.searchParams.get('method') === 'login') this.onLoginRequest?.(scope.adapter.type);
       const body = await this.request(url, { ...options, localAddress, destination, signal: scope.signal }, remaining);
       if (!this.usable(scope)) throw changed();
       return body;
@@ -207,17 +216,21 @@ class CampusNetwork {
     if (!portal || !this.usable(scope)) return;
     try {
       const row = await this.observer.route(await this.addressFor(new URL(portal)), (scope.pinned || scope.campusWifi) ? scope.adapter.index : undefined);
-      if (this.usable(scope) && sameAdapter(row, scope.adapter)) this.proof = { scope, portal };
+      if (this.usable(scope) && sameAdapter(row, scope.adapter) &&
+          (!scope.pinned || scope.adapter.ssid !== campusSsid || row.addresses.includes(scope.localAddress))) {
+        this.proof = { scope, portal };
+      }
     } catch { /* No evidence means the current network cannot be enrolled. */ }
   }
 
-  remember(profileId, records, { newOnly = false, refreshWirelessLabel = false } = {}) {
+  remember(profileId, records, { newOnly = false } = {}) {
     const proof = this.proof;
     if (!proof || proof.scope.profileId !== profileId || !this.usable(proof.scope)) throw new Error('请先在当前网络手动检测已认证状态，或成功连接校园网。');
     const { adapter } = proof.scope;
     const existing = records.find(record => keyOf(record) === keyOf(adapter) && record.profileId === profileId);
-    if (existing && newOnly && !(refreshWirelessLabel && adapter.type === 'wireless' &&
-        existing.label !== adapter.label && existing.portal === proof.portal)) return null;
+    if (existing && newOnly) return null;
+    if (newOnly && adapter.type === 'wireless' && records.some(r => r.networkId === adapter.networkId &&
+        r.type === 'wireless' && r.profileId === profileId && r.portal !== proof.portal)) return null;
     if (!existing && records.length >= MAX_RECORDS) throw new Error('已记住的校园网达到上限，请先移除一条记录。');
     const record = { id: existing?.id ?? randomUUID(), networkId: adapter.networkId, type: adapter.type, profileId, label: adapter.label, portal: proof.portal };
     return { record, records: [...records.filter(item => item.id !== record.id), record] };
@@ -241,6 +254,8 @@ class CampusNetwork {
     return {
       mode: preferences.mode,
       wifiBehavior: preferences.wifiBehavior,
+      wifiPreference: preferences.wifiPreference,
+      smartHandoff: preferences.smartHandoff !== false,
       wireConnected: this.observer.wireConnected,
       state,
       label: scoped ? scope.adapter.label : '',
@@ -250,4 +265,4 @@ class CampusNetwork {
   }
 }
 
-module.exports = { CampusNetwork, campusSsid, isCampusWifi, sameAdapter, sameNetwork, emptyPreferences, modes, wifiBehaviors, readNetworkPreferences };
+module.exports = { CampusNetwork, campusSsid, isCampusWifi, sameAdapter, sameNetwork, keyOf, emptyPreferences, modes, wifiBehaviors, wifiPreferences, readNetworkPreferences };

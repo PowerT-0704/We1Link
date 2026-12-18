@@ -60,6 +60,8 @@ function buildDiagnosticsReport(snapshot, { platform = process.platform, release
     message: redact(entry?.message),
     ...(entry?.details ? { details: {
       code: redact(entry.details.code),
+      ...(['device-limit', 'credentials', 'locked', 'subscription', 'unbound', 'unknown'].includes(entry.details.reason)
+        ? { reason: entry.details.reason } : {}),
       requests: Array.isArray(entry.details.requests) ? entry.details.requests.map(request => {
         const detail = createDiagnostic(request?.url, { method: request?.method, diagnosticSecrets: secrets }, request || {});
         return { ...detail, url: safeUrl(request?.url), responseBody: redact(detail.responseBody), ...(detail.statusText ? { statusText: redact(detail.statusText) } : {}), ...(detail.contentType ? { contentType: redact(detail.contentType) } : {}) };

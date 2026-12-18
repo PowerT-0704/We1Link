@@ -6,16 +6,19 @@ const emptyState: AnnouncementState = { notices: [], unreadIds: [], pending: nul
 
 export function useNoticeReminders() {
   const [state, setState] = useState<NoticeReminderState>({ unreadCount: 0, pending: null });
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     let initial = true;
     const unsubscribe = api.onNoticeReminders(value => {
       initial = false;
       setState(value);
+      setReady(true);
     });
-    void api.getNoticeReminders().then(value => { if (initial) setState(value); }).catch(() => {});
+    void api.getNoticeReminders().then(value => { if (initial) setState(value); })
+      .catch(() => {}).finally(() => { if (initial) setReady(true); });
     return () => { initial = false; unsubscribe(); };
   }, []);
-  return state;
+  return { ...state, ready };
 }
 
 export function useAnnouncements(enabled: boolean, overview: boolean) {

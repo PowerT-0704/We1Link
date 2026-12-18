@@ -4,7 +4,7 @@ const options = { weekday: '常规夜晚', weekend: '周末或假日', off: '当
 export function Schedule({ quiet, update }: { quiet: QuietHoursSettings; update: (q: QuietHoursSettings) => void }) {
   const [day, setDay] = useState('');
   const [kind, setKind] = useState<keyof typeof options>('weekend');
-  return <section className="card settings-card quiet-card"><div className="settings-row"><div><strong>夜间节能</strong><p>仅宿舍实际断网后降低检测频率，唤醒或来电时立即检查</p></div><button className={quiet.enabled ? "toggle on" : "toggle"} type="button" role="switch" aria-label="夜间节能" aria-checked={quiet.enabled} onClick={() => update({ ...quiet, enabled: !quiet.enabled })}><span /></button></div>
+  return <section className="card settings-card quiet-card"><div className="settings-row"><div><strong>夜间节能</strong><p>确认断网或免费校园网认证参数持续缺失时降低检测频率，唤醒或网络变化时立即复核</p></div><button className={quiet.enabled ? "toggle on" : "toggle"} type="button" role="switch" aria-label="夜间节能" aria-checked={quiet.enabled} onClick={() => update({ ...quiet, enabled: !quiet.enabled })}><span /></button></div>
     {quiet.enabled && <>
       <div className="fields">{(['weekday', 'weekend', 'wake'] as const).map((k, i) => <label key={k}>{['周日到周四', '周五、周六', '次日恢复'][i]}
         <input type="time" key={quiet[k]} defaultValue={quiet[k]} onBlur={e => { if (e.target.value !== quiet[k]) update({ ...quiet, [k]: e.target.value }); }} /></label>)}</div>

@@ -32,6 +32,7 @@ export function PrivacyDetails() {
     <summary>查看完整隐私说明 <ChevronDown size={14} /></summary>
     <div>
       <p><strong>校园网认证</strong>　账号和密码用于学校认证。学号保存在本机，保存密码时使用系统加密。校方门户使用 HTTP，请确认已接入可信校园网。学校返回的姓名、在线设备等信息用于本地展示，不会自动上传给开发者</p>
+      <p><strong>本机守护诊断</strong>　默认开启，仅在本机记录守护事件的时间、类别、网络类型和次数，不上传。保留最近 48 小时，最多 4 MiB。可在「应用设置 → 诊断与帮助」清空记录或关闭，关闭时一并清空</p>
       <p><strong>在线统计</strong>　已核实登录的校园 Wi-Fi 和有线网络共用统计。选择「登录期间」后，即使守护暂停或关闭也会上报。选择「仅守护时」只在登录且守护运行时上报。移除网络记录后停止上报</p>
       <p><strong>数据与期限</strong>　约每两分钟向 w3f7.cn 发送一次保存在本机的随机安装标识，按安装去重。服务器可见请求 IP，用于限流。最后一次上报五分钟后记录过期，汇总保留约三十天</p>
       <p><strong>管理选择</strong>　在「应用设置 → 隐私与统计」中关闭参与可立即停止上报，不影响校园网认证。读取公告和在线人数仍需访问服务。修改或清除本机凭据可前往「网络管理」</p>
@@ -53,6 +54,7 @@ function Welcome({ initial, onDone }: { initial: Snapshot; onDone: () => void })
   const [mode, setMode] = useState(initial.network?.mode ?? 'auto');
   const [interval, setIntervalText] = useState(String(initial.settings.reconnectIntervalSeconds));
   const [username, setUsername] = useState('');
+  const freeOnly = /^\d{4,24}$/.test(username.trim());
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -95,7 +97,7 @@ function Welcome({ initial, onDone }: { initial: Snapshot; onDone: () => void })
     setError('');
     try {
       await api.completeOnboarding({ privacyAcknowledged: true, participate, presenceScope, username: username.trim(), password,
-        rememberPassword: !sessionOnly, networkMode: mode, appearance, reconnectIntervalSeconds: seconds });
+        rememberPassword: !sessionOnly, networkMode: freeOnly ? initial.network?.mode ?? 'auto' : mode, appearance, reconnectIntervalSeconds: seconds });
       setPassword('');
       onDone();
     } catch (failure) {
@@ -163,8 +165,11 @@ function Welcome({ initial, onDone }: { initial: Snapshot; onDone: () => void })
               <button type="button" aria-label={visible ? '隐藏密码' : '显示密码'} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={16}/> : <Eye size={16}/>}</button>
             </div>
             <p className="welcome-lock"><LockKeyhole size={13}/>{vaultError ? '系统加密暂不可用，可重试或仅本次使用密码' : '密码将自动加密保存在本机'}</p>
-            <span id="welcome-mode">校园网接入模式</span>
-            <NetworkModePicker labelledBy="welcome-mode" segmented={appearance === 'gradient'} value={mode} disabled={busy} onChange={setMode}/>
+            <span id="welcome-mode">{freeOnly ? '免费校园网 · CDUTYB-WEB' : '校园网接入模式'}</span>
+            {freeOnly ? <p>纯学号只使用免费网。默认尝试连接免密 Wi-Fi，可在「无线选项」关闭。连上后用学号和校园网密码认证。</p> : <>
+              <NetworkModePicker labelledBy="welcome-mode" segmented={appearance === 'gradient'} value={mode} disabled={busy} onChange={setMode}/>
+              {mode === 'wireless' && <p>将开启主动连接校园 Wi-Fi，之后可在「无线选项」关闭。</p>}
+            </>}
             <div className="welcome-interval">
               <label htmlFor="welcome-interval">断连检测间隔（秒）<small>{guardInterval.min}–{guardInterval.max} 秒</small></label>
               <input id="welcome-interval" type="number" min={guardInterval.min} max={guardInterval.max} step={1} value={interval} disabled={busy}

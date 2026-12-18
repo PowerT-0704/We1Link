@@ -8,11 +8,10 @@ export const styles = {
 } as const;
 const choices = Object.keys(styles) as Appearance[];
 
-type PaletteAppearance = Exclude<Appearance,'liquid'>;
+type PaletteAppearance = 'neumorphic' | 'gradient';
 const palettes = {
   neumorphic: { default:'雾霾蓝', pink:'樱花粉', violet:'香芋紫' },
   gradient: { default:'宜宾江景', pink:'蜜桃晚霞', violet:'紫藤星河', mint:'薄荷海岸', apricot:'日落珊瑚' },
-  glass: { default:'江雾晨光', pink:'樱雾琉璃', violet:'月光紫晶', mint:'冰川青蓝', apricot:'暖杏晨曦' },
 } satisfies { [K in PaletteAppearance]: Record<Preferences[`${K}Palette`], string> };
 
 export function PalettePicker({ appearance, prefs, disabled, onChange }: {
@@ -51,7 +50,7 @@ export function AppearancePicker({ value, disabled, onChange, prefs, recommend }
       const selected = value === item;
       const tone = item === 'liquid' ? 'light' : prefs[colorKey(item)];
       return <button key={item} type="button" role="radio" aria-checked={selected} aria-disabled={disabled}
-        tabIndex={selected ? 0 : -1} data-option={item} data-swatch={item === 'liquid' ? undefined : prefs[`${item}Palette`]}
+        tabIndex={selected ? 0 : -1} data-option={item} data-swatch={item === 'neumorphic' || item === 'gradient' ? prefs[`${item}Palette`] : undefined}
         data-tone={tone === 'system' ? (dark ? 'dark' : 'light') : tone}
         onClick={() => { if (!disabled && !selected) onChange(item); }}
         onKeyDown={event => {

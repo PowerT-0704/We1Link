@@ -2,6 +2,15 @@
 !ifndef CAMPUS_LINK_INSTALLER_INCLUDED
 !define CAMPUS_LINK_INSTALLER_INCLUDED
 
+!ifndef CAMPUS_LINK_PATH_HELPER_ONLY
+  !ifndef BUILD_UNINSTALLER
+    Var WLMode
+    Var WLFrom
+    Var WLDir
+  !endif
+  !include "we1link-ui.nsh"
+!endif
+
 !ifndef BUILD_UNINSTALLER
 ; A stack-only helper, also executed by the native installer-path test harness.
 ; Return an empty string and set Errors for incomplete or unsafe path syntax.
@@ -83,6 +92,9 @@ Function CampusLinkNormalizeInstallPath
 
   campus_path_trim:
     StrCpy $3 $0 1 -1
+    ; The native chooser can return a space after a /D= override. Windows
+    ; strips it on disk, so normalize before deciding to add a subfolder.
+    StrCmp $3 " " +2
     StrCmp $3 "\" 0 campus_path_basename_start
     StrCpy $0 $0 -1
     Goto campus_path_trim
@@ -123,6 +135,7 @@ FunctionEnd
 ; electron-builder's runtime initialization still restores existing installs.
 InstallDir "$LOCALAPPDATA\Programs\${APP_FILENAME}"
 !include "MUI2.nsh"
+!include "we1link-upgrade.nsh"
 
 ; Add the hook at the directory declaration itself: a global SHOW/LEAVE define
 ; would otherwise be consumed by electron-builder's earlier install-mode page.
@@ -131,10 +144,19 @@ InstallDir "$LOCALAPPDATA\Programs\${APP_FILENAME}"
   !verbose push
   !verbose ${MUI_VERBOSE}
   !insertmacro MUI_PAGE_INIT
+  !insertmacro WLDirectoryPageUI
+  !undef /noerrors MUI_PAGE_CUSTOMFUNCTION_PRE
+  !define MUI_PAGE_CUSTOMFUNCTION_PRE WLDirectoryPre
   !define MUI_DIRECTORYPAGE_VERIFYONLEAVE
   !define MUI_PAGE_CUSTOMFUNCTION_LEAVE CampusLinkDirectoryLeave
   !insertmacro MUI_PAGEDECLARATION_DIRECTORY
   !verbose pop
+
+  Function WLDirectoryPre
+    StrCmp $WLMode "fresh" +3
+      StrCpy $INSTDIR "$WLDir"
+      Abort
+  FunctionEnd
 
   Function CampusLinkDirectoryLeave
     Push $0

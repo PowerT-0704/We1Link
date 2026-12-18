@@ -13,10 +13,18 @@ export interface CredentialInput { username: string; password: string; rememberP
 export type PresenceScope = 'guard' | 'authenticated';
 export type OnboardingInput = CredentialInput & { privacyAcknowledged: true; participate: boolean; presenceScope: PresenceScope; rememberPassword: boolean; reconnectIntervalSeconds: number; networkMode: NetworkMode; appearance: Appearance };
 export type PortalOverview = ({ status: 'ready'; name: string | null; account?: string; deviceCount: number | null } | { status: 'unavailable' }) & { localAddress?: string };
+export interface DeviceList {
+  token: string;
+  devices: { key: string; ip: string; mac: string; startedAt: string; local: boolean; locked: boolean }[];
+  canManage: boolean;
+  canBatch: boolean;
+}
+export interface DeviceResult { key: string; status: 'removed' | 'offline' | 'pending' | 'skipped' | 'failed' }
 export interface RequestDiagnostic { method: string; url: string; redirectTo?: string; redirectDecision?: string; status?: number; statusText?: string; contentType?: string; durationMs: number; responseBody: string; truncated: boolean }
-export interface LogEntry { id: string; time: string; level: 'info' | 'success' | 'warning' | 'error'; message: string; details?: { code: string; requests: RequestDiagnostic[] } }
+export interface LogEntry { id: string; time: string; level: 'info' | 'success' | 'warning' | 'error'; message: string; details?: { code: string; reason?: string; requests: RequestDiagnostic[] } }
 export type NetworkMode = 'auto' | 'wired' | 'wireless';
 export type WifiBehavior = 'authenticate' | 'join';
+export type WifiPreference = 'prefer-dorm' | 'dorm' | 'free';
 export interface CampusNetworkView {
   access: CampusAccessType;
   loginName?: string;
@@ -24,6 +32,16 @@ export interface CampusNetworkView {
   forgotten?: boolean;
   mode: NetworkMode;
   wifiBehavior: WifiBehavior;
+  wifiPreference: WifiPreference;
+  smartHandoff: boolean;
+  handoffReady: { wired: boolean; wireless: boolean };
+  handoffCheck?: { to: 'wired' | 'wireless'; state: 'checking' | 'retrying' | 'ready' | 'failed' };
+  handoffIdentified: boolean;
+  handoffAdapterMatched?: boolean;
+  freeOnly: boolean;
+  activeMedium: 'wired' | 'wireless' | null;
+  wifi: { phase: 'idle' | 'scanning' | 'connecting' | 'address' | 'cooldown' | 'blocked'; target: string; reason: string;
+    issue: 'denied' | 'unavailable' | 'unsafe' | null; checkingWired: boolean };
   wireConnected: boolean | null;
   state: 'unavailable' | 'remembered' | 'candidate' | 'paused' | 'wired' | 'wired-route' | 'wired-required' | 'wireless-blocked';
   label: string;
@@ -31,7 +49,20 @@ export interface CampusNetworkView {
   records: { id: string; label: string; type: 'wired' | 'wireless'; profileId: string }[];
 }
 export interface SavedCampusAccount { username: string; startup: boolean; encrypted: boolean }
-export interface Snapshot { preferences: Preferences; recovery: NetworkRecoveryState; savedAccounts?: SavedCampusAccount[]; selectedAccount?: { username: string; credentialStatus: CredentialStatus } | null; sessionUsername?: string; portalSessionId?: number; network?: CampusNetworkView; settings: Settings; hasPassword: boolean; credentialStatus: CredentialStatus; profiles: Profile[]; connection: { status: ConnectionState; message: string; monitoring: boolean; recoveryPhase?: 'checking' | 'reconnecting'; awaitingConfirmation?: boolean; reconnectPaused?: boolean; portalUrl?: string; ip?: string; since?: string; checkedAt?: string; refreshing?: boolean; canDisconnect?: boolean }; logs: LogEntry[]; app: { version: string; platform: string; packaged: boolean; windowGlass: boolean; firstRun: boolean; needsOnboarding: boolean; presenceConsent: 'pending' | 'accepted' | 'withdrawn'; presenceScope: PresenceScope; secureStorage: boolean } }
+export type HandoffAction = 'assist' | 'continue' | 'cancel' | 'devices';
+export interface DeviceLimit {
+  medium: 'wired' | 'wireless';
+  active: boolean;
+  attempts: number;
+  maxAttempts: number;
+  retryAt: number | null;
+  phase: 'waiting' | 'checking' | 'exhausted' | 'verifying' | 'releasing' | 'confirming' | 'manual' | 'recovering' | 'uncertain';
+  manualUntil?: number;
+  reason?: string;
+  canAssist?: boolean;
+}
+export type PauseReason = 'manual' | 'logout' | 'credentials' | 'locked' | 'subscription' | 'unbound' | 'unknown' | 'captcha' | 'failures' | 'device-limit';
+export interface Snapshot { preferences: Preferences; recovery: NetworkRecoveryState; quietReason?: 'free-parameters'; freeParametersMissing?: boolean; freeNeedsLogin?: boolean; dormReadiness?: 'identifying' | 'rechecking' | 'unconfirmed'; deviceLimit?: DeviceLimit; savedAccounts?: SavedCampusAccount[]; selectedAccount?: { username: string; credentialStatus: CredentialStatus } | null; sessionUsername?: string; portalSessionId?: number; network?: CampusNetworkView; settings: Settings; hasPassword: boolean; credentialStatus: CredentialStatus; profiles: Profile[]; connection: { status: ConnectionState; message: string; monitoring: boolean; recoveryPhase?: 'checking' | 'reconnecting'; awaitingConfirmation?: boolean; reconnectPaused?: boolean; pauseReason?: PauseReason; portalUrl?: string; ip?: string; since?: string; checkedAt?: string; refreshing?: boolean; canDisconnect?: boolean }; logs: LogEntry[]; app: { version: string; platform: string; packaged: boolean; windowGlass: boolean; firstRun: boolean; needsOnboarding: boolean; presenceConsent: 'pending' | 'accepted' | 'withdrawn'; presenceScope: PresenceScope; secureStorage: boolean } }
 export interface ConnectInput { profileId: string; username: string; password: string; rememberPassword: boolean; parameters: Record<string, string> }
 export type AccountConnectInput = Pick<ConnectInput, 'profileId' | 'username'> & Partial<Omit<ConnectInput, 'profileId' | 'username'>> & { replace?: boolean; acceptExisting?: boolean };
 export interface OnlineSettings {
@@ -75,6 +106,8 @@ export interface CampusAnnouncement {
 export type NoticeSource = 'school' | 'developer';
 export interface NoticeActivation { source: NoticeSource; token: string; keys: string[]; total: number }
 export interface NoticeReminderState { unreadCount: number; pending: NoticeActivation | null }
+export interface UpgradeNotice { from: string; to: string }
+export interface GuardJournalStatus { enabled: boolean; available: boolean }
 export interface AnnouncementState {
   unreadIds: string[];
   notices: CampusAnnouncement[];
@@ -83,6 +116,8 @@ export interface AnnouncementState {
 }
 export interface CampusAPI {
   getNoticeReminders(): Promise<NoticeReminderState>;
+  getUpgradeNotice(): Promise<UpgradeNotice | null>;
+  acknowledgeUpgrade(version: string): Promise<boolean>;
   onNoticeReminders(callback: (state: NoticeReminderState) => void): () => void;
   deferNotices(token: string): Promise<void>;
   getSchoolNotices(): Promise<CampusNotice[]>;
@@ -91,10 +126,18 @@ export interface CampusAPI {
   onSchoolNotices(callback: (items: CampusNotice[]) => void): () => void;
   savePreferences(value: Preferences): Promise<Snapshot>;
   setGuardPaused(paused: boolean): Promise<Snapshot>;
+  getGuardJournal(): Promise<GuardJournalStatus>;
+  setGuardJournalEnabled(enabled: boolean): Promise<GuardJournalStatus>;
+  clearGuardJournal(): Promise<GuardJournalStatus>;
   copyText(text: string): Promise<void>;
   getSnapshot(): Promise<Snapshot>;
   getPortalOverview(sessionId: number, refresh: boolean): Promise<PortalOverview | null>;
-  openOnlineDevices(sessionId: number): Promise<void>;
+  openOnlineDevices(sessionId: number): Promise<DeviceList>;
+  openDevicePortal(sessionId: number): Promise<void>;
+  prepareDeviceRemoval(token: string, keys: string[]): Promise<string>;
+  removeDevices(confirmation: string): Promise<DeviceResult[]>;
+  cancelDeviceManagement(): Promise<void>;
+  onDeviceProgress(callback: (results: DeviceResult[]) => void): () => void;
   saveSettings(patch: Partial<Settings>): Promise<Snapshot>;
   setAppearance(value: Appearance): Promise<Snapshot>;
   setAccountVisibility(value: AccountVisibility): Promise<Snapshot>;
@@ -102,7 +145,7 @@ export interface CampusAPI {
   previewAppearance(value: Appearance): Promise<void>;
   completeOnboarding(input: OnboardingInput): Promise<Snapshot>;
   retryCredentials(): Promise<Snapshot>;
-  connect(input: ConnectInput): Promise<Snapshot>;
+  connect(input: ConnectInput | Record<string, never>): Promise<Snapshot>;
   connectAccount(input: AccountConnectInput): Promise<Snapshot>;
   setStartupAccount(username: string): Promise<Snapshot>;
   retryAccountSave(): Promise<Snapshot>;
@@ -110,6 +153,10 @@ export interface CampusAPI {
   checkStatus(): Promise<Snapshot>;
   setNetworkMode(mode: NetworkMode): Promise<Snapshot>;
   setWifiBehavior(behavior: WifiBehavior): Promise<Snapshot>;
+  setWifiPreference(preference: WifiPreference): Promise<Snapshot>;
+  setSmartHandoff(enabled: boolean): Promise<Snapshot>;
+  handoffAction(action: HandoffAction): Promise<Snapshot>;
+  openWifiPermissions(): Promise<void>;
   rememberNetwork(): Promise<Snapshot>;
   forgetNetwork(id: string): Promise<Snapshot>;
   exportDiagnostics(): Promise<{ canceled: boolean; path?: string }>;
@@ -138,7 +185,7 @@ declare global { interface Window { campus?: CampusAPI } }
 
 export type CampusAccessType = 'unknown' | 'dorm-wired' | 'dorm-wifi' | 'free';
 export interface CampusAccount { student: string; carrier: '' | 'cm' | 'cu' | 'ct'; credentialRef: string }
-export type NetworkRecoveryState = 'waiting-wire' | 'waiting-address' | 'checking' | 'reconnecting' | 'failed' | 'idle' | 'quiet' | 'paused';
+export type NetworkRecoveryState = 'waiting-address' | 'checking' | 'reconnecting' | 'failed' | 'idle' | 'quiet' | 'paused';
 export interface QuietHoursSettings {
   enabled: boolean; weekday: string; weekend: string; wake: string;
   exceptions: Record<string, 'weekday' | 'weekend' | 'off'>;
@@ -150,7 +197,7 @@ export interface AppearanceSettings {
   glassTheme: ColorMode;
   neumorphicPalette: NeumorphicPaletteId;
   gradientPalette: PaletteId;
-  glassPalette: PaletteId;
+  glassPalette: 'default';
   characterMode: CharacterMode;
   reducedMotion: boolean;
 }

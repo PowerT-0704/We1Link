@@ -12,7 +12,7 @@ const { OnlineService } = require('../electron/online-service.cjs');
 const { CampusError } = require('../electron/transport.cjs');
 const { defaultProfile } = require('../electron/profiles.cjs');
 const { portalRequest } = require('../electron/portal-transport.cjs');
-const { createCampusWifiJoin } = require('../electron/campus-wifi.cjs');
+const { createWifiRoaming } = require('../electron/campus-wifi.cjs');
 
 const campus = { networkId: '10000000-0000-4000-8000-000000000001', type: 'wired', label: '校园网', index: 1, addresses: ['192.0.2.11'] };
 const wireless = { networkId: '10000000-0000-4000-8000-000000000002', type: 'wireless', label: '校园网', index: 2, addresses: ['192.0.2.12'] };
@@ -363,31 +363,49 @@ test('Wi-Fi joining is opt-in, saved between restarts and blocked by a physical 
   assert.equal(restarted.shouldJoinCampusWifi(), false);
 });
 
-test('Wi-Fi joining requires the exact visible campus SSID and rechecks opt-in before connecting', async () => {
+test('Wi-Fi joining requires the exact visible campus SSID and rechecks opt-in before connecting', async t => {
   const calls = [];
-  let allowed = false, associated = false, listed = 'CDUTYB-WEB-other', cancelDuringScan = false;
-  const join = createCampusWifiJoin(() => allowed, async (...args) => {
-    calls.push(args);
-    if (args[1] === 'interfaces') return associated ? '    SSID : CDUTYB-WEB\r\n' : '    SSID : Other\r\n';
-    if (args[1] === 'networks') {
+  let allowed = false, associated = false, listed = 'CDUTYB-WEB-other', cancelDuringScan = false, generation = 0;
+  const index = campusWifi.index;
+  const observer = {
+    rows: [],
+    async wifiState() {
+      calls.push('state');
+      return { status: 'ok', interfaces: [{ index, connected: associated, ssid: associated ? campusWifi.label : '', busy: false }] };
+    },
+    async wifiScan() {
+      calls.push('scan');
       if (cancelDuringScan) allowed = false;
-      return 'SSID 1 : ' + listed;
-    }
-    return '';
-  });
-  assert.equal(await join(), false);
+      return { status: 'ok', networks: [{ index, ssid: listed, profile: 'Campus' }] };
+    },
+    async wifiJoin(target, expectedSsid) {
+      calls.push({ target, expectedSsid });
+      return true;
+    },
+  };
+  const roaming = createWifiRoaming({ observer, report: () => {},
+    policy: () => ({ enabled: allowed, generation, candidates: [campusWifi.label], preferDorm: false }) });
+  t.after(() => roaming.dispose());
+  await roaming.update();
   assert.equal(calls.length, 0);
   allowed = true;
-  assert.equal(await join(), false);
+  await roaming.update();
+  assert.deepEqual(calls, ['state', 'scan']);
   listed = 'CDUTYB-WEB';
   cancelDuringScan = true;
-  assert.equal(await join(), false);
+  generation++;
+  await roaming.update();
+  assert.equal(allowed, false);
+  assert.deepEqual(calls, ['state', 'scan', 'state', 'scan']);
   cancelDuringScan = false;
   allowed = true;
-  assert.equal(await join(), true);
+  generation++;
+  await roaming.update();
   associated = true;
-  assert.equal(await join(), false);
-  assert.deepEqual(calls.filter(([command]) => command === 'connect'), [['connect', 'name=CDUTYB-WEB', 'ssid=CDUTYB-WEB']]);
+  observer.rows = [campusWifi];
+  await roaming.update();
+  assert.deepEqual(calls.slice(4), ['state', 'scan', 'state',
+    { target: { index, ssid: campusWifi.label, profile: 'Campus' }, expectedSsid: '' }, 'state']);
 });
 
 test('manual verification of an existing login starts guard and restores it after restart', async t => {

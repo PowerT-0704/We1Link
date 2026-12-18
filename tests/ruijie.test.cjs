@@ -182,8 +182,9 @@ test('errors retain server explanations without credentials, query tokens or cip
   const { profile } = await fixture(t, { loginResult: 'fail', message: `账号已达到同时在线上限 ${context.username} ${context.password} private-index private-session`, echo: true });
   await assert.rejects(runOperation(profile, 'login', context), error => {
     assert.equal(error.code, 'AUTH_REJECTED');
+    assert.equal(error.rejectionReason, 'device-limit');
     assert.match(error.message, /同时在线上限/);
-    const rendered = error.message + JSON.stringify(error.diagnostics);
+    const rendered = error.message + JSON.stringify(error);
     for (const secret of [context.username, context.password, 'private-index', 'private-session', 'private-operator-account', mac, encryptPassword(context.password, mac, profile.ruijie.publicKey)]) assert.equal(rendered.includes(secret), false, secret);
     assert.ok(error.diagnostics.length > 0);
     assert.ok(error.diagnostics.every(item => !item.url.includes('?')));
@@ -214,6 +215,46 @@ test('server rejections map to actionable hints while keeping the original expla
     assert.ok(error.message.includes('服务器提示：未知的原因XYZ'));
     return true;
   });
+});
+
+test('only explicit concurrent device limits are eligible for handoff retries', async t => {
+  const { profile, state } = await cdutStyleFixture(t, { loginResult: 'fail' });
+  const cases = [
+    ['账号已达到同时在线上限', 'device-limit'],
+    ['您的在线设备数量已达到上限，请先下线其他设备。', 'device-limit'],
+    ['同时在线用户数超过限制', 'device-limit'],
+    ['同时在线终端个数已达到最大值', 'device-limit'],
+    ['当前在线并发数 已超限', 'device-limit'],
+    ['超过了最大同时在线终端数', 'device-limit'],
+    ['已超出在线设备数限制', 'device-limit'],
+    ['设备数已达上限', 'device-limit'],
+    ['在线终端数超限', 'device-limit'],
+    ['已达上限', 'unknown'],
+    ['请检查在线设备', 'unknown'],
+    ['当前同时在线上限为 3 台', 'unknown'],
+    ['在线设备数未达到上限', 'unknown'],
+    ['尚未达到同时在线上限', 'unknown'],
+    ['在线设备数已达上限' + '。'.repeat(300) + '密码错误', 'unknown'],
+    ['已绑定设备数达到上限', 'unknown'],
+    ['设备流量已达上限', 'unknown'],
+    ['密码尝试次数已达上限', 'locked'],
+    ['密码错误次数超限，账号已锁定', 'locked'],
+    ['账号已锁定，请检查在线设备数是否已达上限', 'locked'],
+    ['用户名或者密码错误', 'credentials'],
+    ['密码错误。其他常见问题：在线设备数已达上限', 'credentials'],
+    ['校园网套餐已到期', 'subscription'],
+    ['账户欠费', 'subscription'],
+    ['该账号尚未绑定', 'unbound'],
+    ['未开通此服务', 'unbound'],
+    ['未知原因', 'unknown'],
+  ];
+  for (const [message, rejectionReason] of cases) {
+    state.message = message;
+    await assert.rejects(runOperation(profile, 'login', context), { code: 'AUTH_REJECTED', rejectionReason }, message);
+  }
+  state.message = '请完成验证码。在线设备数已达上限';
+  await assert.rejects(runOperation(profile, 'login', context), { code: 'CAPTCHA_REQUIRED' });
+  assert.equal(state.calls.filter(call => call.method === 'POST').length, cases.length + 1);
 });
 
 test('literal script and meta-refresh navigation take precedence over a stale page pathname', async t => {

@@ -31,7 +31,7 @@ const path = require('node:path');
 const os = require('node:os');
 const { YibinService, YibinNetwork } = require('../electron/yibin.cjs');
 const { defaultProfile } = require('../electron/profiles.cjs');
-const { createCampusWifiJoin } = require('../electron/campus-wifi.cjs');
+const { createWifiRoaming } = require('../electron/campus-wifi.cjs');
 const { CampusError } = require('../electron/transport.cjs');
 const ethernet = { type: 'wired', label: 'Ethernet', addresses: ['192.0.2.1'], index: 2, networkId: '21111111-1111-4111-8111-111111111111' };
 const wireless = { ...ethernet, index: 4, type: 'wireless', label: 'WIFI-STU', networkId: '32222222-2222-4222-8222-222222222222' };
@@ -67,7 +67,6 @@ for (const row of [ethernet, wireless, { ...wireless, label: 'B1-305-5G' }]) {
     driver.wireConnected = false;
     driver.rows = [{ ...wireless, label: 'CDUTYB-WEB' }];
     await service.onNetworkChanged();
-    if (service.network.hold) await service.releaseHold();
     assert.equal(logins.at(-1), '20260001');
     const free = service.snapshot();
     assert.equal(free.settings.username, '20260001@ct');
@@ -75,9 +74,13 @@ for (const row of [ethernet, wireless, { ...wireless, label: 'B1-305-5G' }]) {
     assert.equal(free.network.trusted, true);
     assert.equal(free.connection.monitoring, true);
     const records = JSON.parse(fs.readFileSync(service.file, 'utf8')).networkPreferences.records.filter(r => r.type === 'wireless');
-    assert.equal(records.length, 1);
-    assert.equal(records[0].label, 'CDUTYB-WEB');
-    if (row.type === 'wireless') assert.equal(records[0].id, snapshot.network.records[0].id);
+    assert.equal(records.length, row.type === 'wireless' ? 2 : 1);
+    assert.equal(records.at(-1).label, 'CDUTYB-WEB');
+    if (row.type === 'wireless') {
+      assert.equal(records[0].id, snapshot.network.records[0].id);
+      assert.equal(records[0].label, row.label);
+      assert.notEqual(records[0].id, records[1].id);
+    }
     assert.ok(!fs.readFileSync(service.file, 'utf8').includes('mock-only'));
     assert.ok(!JSON.stringify(service.snapshot()).includes('mock-only'));
   });
@@ -91,14 +94,24 @@ test('foreign Wi-Fi, refusal and route mismatch do not submit', async t => {
   await assert.rejects(service.connect({}), /识别/);
   assert.equal(logins.length, 0);
 });
-test('chosen WLAN must be visible and trusted, prefer dorm', async () => {
-  let joined;
-  const join = createCampusWifiJoin(() => true, async (...args) => {
-    if (args[0] === 'connect') joined = args[1];
-    return 'SSID 1 : CDUTYB-WEB\nSSID 2 : WIFI-STU';
-  }, () => ['WIFI-STU', 'CDUTYB-WEB']);
-  assert.ok(await join());
-  assert.equal(joined, 'name=WIFI-STU');
+test('chosen WLAN must be visible and trusted, prefer dorm', async t => {
+  const { service, driver } = makeService(t, wireless);
+  driver.rows = [];
+  service.setWifiBehavior('join');
+  const joins = [];
+  const index = wireless.index;
+  const dorm = { index, ssid: 'WIFI-STU', profile: 'Dorm Profile' };
+  driver.wifiState = async () => ({ status: 'ok', interfaces: [{ index, connected: false, ssid: '', busy: false }] });
+  driver.wifiScan = async () => ({ status: 'ok', networks: [
+    { index, ssid: 'CDUTYB-WEB', profile: 'Free Profile' }, { index, ssid: 'B4-201', profile: 'Unknown Room' }, dorm,
+  ] });
+  driver.wifiJoin = async (target, expectedSsid) => { joins.push({ target, expectedSsid }); return true; };
+  const roaming = createWifiRoaming({ observer: driver, policy: () => service.wifiPolicy(),
+    report: (...args) => service.reportWifi(...args) });
+  t.after(() => roaming.dispose());
+  await roaming.update();
+  assert.deepEqual(joins, [{ target: dorm, expectedSsid: '' }]);
+  assert.equal(service.snapshot().network.wifi.phase, 'address');
 });
 
 const { isQuiet, defaults, validatePreferences } = require('../electron/preferences.cjs');
@@ -117,23 +130,117 @@ test('quiet hours follow the previous evening, not the morning weekday', () => {
   p.quiet.exceptions['2026-02-30'] = 'weekend';
   assert.throws(() => validatePreferences(p));
 });
-test('link grace, energy saving, quick restoration and manual pause', async t => {
+test('a night-time physical outage goes straight to energy saving, with quick restoration and manual pause', async t => {
   const { service, logins, driver } = makeService(t, ethernet, { now: () => Date.parse('2026-12-14T00:18+08:00') });
   await service.connect({});
   assert.equal(service.savingPower(), false);
   driver.wireConnected = false; driver.rows = [];
   await service.onNetworkChanged();
-  assert.ok(service.network.hold);
-  assert.equal(service.snapshot().recovery, 'waiting-wire');
+  assert.equal(service.snapshot().recovery, 'quiet');
+  assert.equal(service.snapshot().network.activeMedium, null);
+  assert.equal(logins.length, 1);
   assert.ok(service.monitorDelay() >= 300000);
   driver.wireConnected = true; driver.rows = [ethernet];
   await service.onNetworkChanged();
-  assert.equal(service.network.hold, false);
+  assert.equal(service.savingPower(), false);
+  assert.equal(service.snapshot().connection.monitoring, true);
   assert.equal(logins.length, 2);
   service.setGuardPaused(true);
   service.suspendNetwork(); await service.resumeNetwork();
   assert.equal(logins.length, 2);
 });
+
+const savedDorm = { ...wireless, ssid: 'WIFI-STU', savedProfile: true, addresses: ['192.0.2.4'] };
+async function guardedWire(t) {
+  const f = makeService(t, ethernet, { now: () => Date.parse('2026-12-14T12:00+08:00') });
+  f.driver.route = async (_, index) => f.driver.rows.find(row => row.index === index);
+  f.service.setWifiBehavior('join');
+  await f.service.connect({});
+  assert.equal(f.service.snapshot().connection.monitoring, true);
+  return f;
+}
+
+test('only a physical disconnect selects ready WIFI-STU immediately, coalescing link, deletion and route events', async t => {
+  const { driver, service, logins } = await guardedWire(t);
+  driver.rows = [ethernet, savedDorm];
+  await service.monitorTick();
+  assert.equal(service.snapshot().network.activeMedium, 'wired');
+  assert.equal(service.shouldJoinCampusWifi(), false);
+  assert.equal(logins.length, 2, 'ordinary offline status is reauthenticated on Ethernet');
+
+  // Windows reports the physical change before removing the old IP row.
+  driver.wireConnected = false;
+  const link = service.onNetworkChanged();
+  driver.rows = [savedDorm];
+  await Promise.all([link, service.onNetworkChanged(), service.onNetworkChanged({ routeOnly:true })]);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(service.snapshot().network.activeMedium, 'wireless');
+  assert.equal(service.snapshot().connection.monitoring, true);
+  assert.equal(logins.length, 3, 'exactly one Wi-Fi submission, without advancing the clock');
+});
+
+test('auto mode blocks Wi-Fi during unknown link state or wired DHCP, then waits for a pinned wireless route', async t => {
+  const { driver, service, logins } = await guardedWire(t);
+  driver.rows = [savedDorm];
+  for (const state of [null, true]) {
+    driver.wireConnected = state;
+    await service.onNetworkChanged();
+    assert.equal(service.shouldJoinCampusWifi(), false);
+    assert.equal(service.snapshot().network.activeMedium, null);
+    assert.equal(logins.length, 1);
+  }
+  driver.wireConnected = false;
+  driver.rows = [];
+  await service.onNetworkChanged();
+  assert.equal(service.shouldJoinCampusWifi(), true, 'finding saved networks starts without a grace period');
+  assert.equal(logins.length, 1);
+  driver.rows = [{ ...savedDorm, addresses: ['169.254.2.4'] }];
+  await service.onNetworkChanged();
+  assert.equal(service.snapshot().network.activeMedium, null);
+  assert.equal(logins.length, 1, 'a link-local address is not a DHCP lease');
+  driver.rows = [savedDorm];
+  const route = driver.route;
+  driver.route = async () => null;
+  await service.onNetworkChanged();
+  assert.equal(logins.length, 1, 'an address alone does not prove the route');
+  driver.route = route;
+  await service.onNetworkChanged({ routeOnly:true });
+  assert.equal(service.snapshot().network.activeMedium, 'wireless');
+  assert.equal(logins.length, 2);
+});
+
+test('replugging before the Wi-Fi status response cancels the pending automatic login', async t => {
+  const { driver, service, logins } = await guardedWire(t);
+  const original = service.operation;
+  let resume;
+  const gate = new Promise(resolve => { resume = resolve; });
+  let checking = false;
+  service.operation = async (profile, action, context) => {
+    if (action === 'status') {
+      checking = true;
+      await gate;
+    }
+    return original(profile, action, context);
+  };
+  driver.wireConnected = false;
+  driver.rows = [savedDorm];
+  const reading = service.onNetworkChanged();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(checking, true, 'Wi-Fi status is already in flight');
+  driver.wireConnected = true;
+  await service.onNetworkChanged();
+  resume();
+  await reading;
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(service.snapshot().network.activeMedium, null);
+  assert.equal(service.snapshot().recovery, 'waiting-address');
+  assert.equal(logins.length, 1);
+  driver.rows = [ethernet, savedDorm];
+  await service.onNetworkChanged();
+  assert.equal(service.snapshot().network.activeMedium, 'wired');
+  assert.equal(logins.length, 2, 'only the restored wired route can submit');
+});
+
 test('server limits inhibit repeated login attempts', async t => {
   let calls = 0;
   const { service } = makeService(t, wireless, { operation: async () => {
@@ -291,7 +398,7 @@ test('stale wireless scope is invalid immediately after Windows changes the netw
   driver.rows = [{ ...wireless, label: 'personal-hotspot' }];
   assert.equal(service.network.usable(service.network.current), false);
 });
-test('a reused wireless ID needs a new route and a fresh confirmation before replacing the dorm name', async t => {
+test('a reused wireless ID needs a new route and a fresh confirmation for the second dorm name', async t => {
   const confirmations = [];
   const { service, driver, logins } = makeService(t, wireless, {
     confirmDorm: async row => { confirmations.push(row.label); return true; },
@@ -310,7 +417,10 @@ test('a reused wireless ID needs a new route and a fresh confirmation before rep
   const renewed = await service.connect({});
   assert.deepEqual(confirmations, ['WIFI-STU', renamed.label]);
   assert.equal(renewed.network.trusted, true);
-  assert.deepEqual(renewed.network.records, [{ ...original.network.records[0], label: renamed.label }]);
+  assert.deepEqual(renewed.network.records[0], original.network.records[0]);
+  assert.equal(renewed.network.records.length, 2);
+  assert.equal(renewed.network.records[1].label, renamed.label);
+  assert.notEqual(renewed.network.records[1].id, original.network.records[0].id);
 });
 test('a wireless rename cannot inherit a stored portal on a different port', async t => {
   const { service, driver } = makeService(t, wireless);
@@ -795,7 +905,8 @@ test('night-time browser observation honours quiet hours and resumes normal chec
   service.saveSettings({ autoReconnect:false });
   await service.initialize();
   assert.equal(service.network.current.portalVerified, true);
-  assert.equal(service.snapshot().recovery, 'quiet');
+  assert.equal(service.savingPower(), true, 'passive checks retain their quiet interval');
+  assert.equal(service.snapshot().recovery, 'idle', 'a reachable portal must leave manual sign-in accessible');
   assert.equal(timers.size, 1);
   assert.equal([...timers][0].delay, 300000);
   await advance();

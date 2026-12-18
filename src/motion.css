@@ -22,6 +22,13 @@
   .lg-panel-inner::-webkit-scrollbar { width:auto; }
 }
 
+/* Freeze the background only. The native dialog has its own scroll area. */
+:root[data-dialog-lock] { overflow-y:hidden; padding-inline-end:var(--dialog-gutter); }
+:root[data-appearance][data-dialog-lock=main] .main-shell > main {
+  overflow-y:hidden;
+  scrollbar-gutter:stable;
+}
+
 @media (prefers-reduced-motion:no-preference) {
   :root[data-reduce=false] {
     .nav-glider.animated { transition-duration:220ms; }

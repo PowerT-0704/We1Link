@@ -18,6 +18,7 @@ import './notice-reader.css';
 import './palettes.css';
 import './glass.css';
 import './motion.css';
+import './access.css';
 import { installMotion } from './motion';
 
 installMotion();

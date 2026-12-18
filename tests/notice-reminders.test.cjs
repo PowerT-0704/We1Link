@@ -83,6 +83,74 @@ test('an unfocused window stays in the background until click, stale or duplicat
   assert.equal(c.snapshot().pending,null);
 });
 
+test('blur keeps a school reader, but withdrawing its first item waits for focus before advancing', t => {
+  const f = fixture(t), c = f.make();
+  f.set(false);
+  const list = [campus(1),campus(2)];
+  c.setForeground(true);
+  c.update('school',list);
+  const reading = c.snapshot().pending;
+  c.setForeground(false);
+  c.update('developer',[news()]);
+  assert.deepEqual(c.snapshot(),{ unreadCount:3, pending:reading });
+  c.setForeground(true);
+  assert.deepEqual(c.snapshot().pending,reading);
+  c.setForeground(false);
+  c.update('school',list.slice(1));
+  assert.deepEqual(c.snapshot(),{ unreadCount:2, pending:null });
+  c.setForeground(true);
+  assert.equal(c.snapshot().pending.token,reading.token);
+  assert.deepEqual(c.snapshot().pending.keys,[list[1].fingerprint]);
+  assert.equal(f.sent.length,0);
+});
+
+test('developer revision replacement retracts the background reader and does not create a new one until focus', t => {
+  const f = fixture(t), c = f.make();
+  const item = news();
+  c.setForeground(true);
+  c.update('developer',[item]);
+  f.sent[0].done(true);
+  const reading = c.snapshot().pending;
+  c.setForeground(false);
+  assert.deepEqual(c.snapshot().pending,reading);
+  c.update('developer',[{ ...item,revision:2 }]);
+  f.sent[1].done(true);
+  assert.deepEqual(c.snapshot(),{ unreadCount:1, pending:null });
+  assert.equal(f.sent[0].closed,true);
+  f.sent[0].click();
+  assert.equal(f.activated(),0);
+  c.setForeground(true);
+  assert.deepEqual(c.snapshot().pending.keys,[item.id+':2']);
+  c.setForeground(false);
+  c.update('developer',[]);
+  c.setForeground(true);
+  assert.deepEqual(c.snapshot(),{ unreadCount:0, pending:null });
+});
+
+test('late delivery cannot replace a reader across blur, but an explicit Windows click can', t => {
+  const f = fixture(t), c = f.make();
+  c.setForeground(true);
+  c.update('school',[campus(1)]);
+  c.update('developer',[news()]);
+  f.sent[1].done(true);
+  const reading = c.snapshot().pending;
+  assert.equal(reading.source,'developer');
+  c.setForeground(false);
+  f.sent[0].done(true);
+  assert.deepEqual(c.snapshot().pending,reading);
+  c.setForeground(true);
+  assert.deepEqual(c.snapshot().pending,reading);
+  f.sent[0].click();
+  assert.equal(c.snapshot().pending.source,'school');
+  c.defer(c.snapshot().pending.token);
+  assert.deepEqual(c.snapshot(),{ unreadCount:2, pending:null });
+  c.setForeground(false);
+  assert.equal(c.snapshot().pending,null);
+  c.setForeground(true);
+  assert.equal(c.snapshot().pending.source,'school');
+  assert.equal(f.sent.length,2);
+});
+
 test('snooze survives in-session updates, focus restores unconfirmed items without a second Windows banner', t => {
   const f = fixture(t), c = f.make();
   const list = [campus(1),campus(2)];

@@ -7,32 +7,32 @@
 [![最新稳定版](https://img.shields.io/github/v/release/PowerT-0704/We1Link?style=flat-square&label=Stable&color=0c947e)](https://github.com/PowerT-0704/We1Link/releases/latest)
 [![累计下载](https://img.shields.io/github/downloads/PowerT-0704/We1Link/total?style=flat-square&label=Downloads&color=168d9a)](https://github.com/PowerT-0704/We1Link/releases)
 [![GitHub Stars](https://img.shields.io/github/stars/PowerT-0704/We1Link?style=flat-square&label=Stars&color=e3a03e)](https://github.com/PowerT-0704/We1Link/stargazers)
-[![Windows x64](https://img.shields.io/badge/Windows-x64-3976c1?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/tag/v1.2.0)
-[![v1.2.0 预发布校验](https://img.shields.io/badge/v1.2.0-SHA--256-347f91?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/download/v1.2.0/We1Link-Setup-1.2.0.exe.sha256)
+[![Windows x64](https://img.shields.io/badge/Windows-x64-3976c1?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/tag/v1.2.9)
+[![v1.2.9 校验文件](https://img.shields.io/badge/v1.2.9-SHA--256-347f91?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/download/v1.2.9/We1Link-Setup-1.2.9.exe.sha256)
 [![MIT 许可](https://img.shields.io/badge/License-MIT-657a99?style=flat-square)](LICENSE)
 
-[**📥 试用 v1.2.0 · Windows x64**](https://github.com/PowerT-0704/We1Link/releases/download/v1.2.0/We1Link-Setup-1.2.0.exe)　·　[**版本更新**](CHANGELOG.md)　·　[**使用指南**](docs/usage.md)　·　[**开发路线**](Roadmap.md)　·　[**问题反馈**](https://github.com/PowerT-0704/We1Link/issues)　·　[**作者主页**](https://github.com/PowerT-0704)
+[**📥 下载 v1.2.9 · Windows x64**](https://github.com/PowerT-0704/We1Link/releases/download/v1.2.9/We1Link-Setup-1.2.9.exe)　·　[**版本更新**](CHANGELOG.md)　·　[**使用指南**](docs/usage.md)　·　[**开发路线**](Roadmap.md)　·　[**问题反馈**](https://github.com/PowerT-0704/We1Link/issues)　·　[**作者主页**](https://github.com/PowerT-0704)
 
 </div>
 
-宿舍插上网线，去教室换回 Wi-Fi。微连识别你记住的校园网络，帮你完成认证。已经用浏览器登录了？打开微连就能查看连接状态和在线设备。
+拔掉宿舍网线，微连可以接上 `WIFI-STU`。到了教学楼，用同一个账号连免费校园网，运营商后缀自动省去。回寝室再插上网线，微连会先检查有线是否已经登录。
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/glass-dark.webp" />
-    <img src="docs/gallery/glass-light.webp" width="100%" alt="玻璃拟态主题的连接概览，江面、远山和小恐龙下方显示认证状态与连接偏好" />
+    <img src="docs/gallery/glass-light.webp" width="100%" alt="微连连接概览，显示认证状态、小恐龙和连接偏好" />
   </picture>
   <br />
-  <sub>玻璃拟态 · 江雾晨光　｜　页面截图使用隔离的示例数据</sub>
+  <sub>玻璃拟态 · 霜白与夜雾　｜　页面截图使用模拟数据</sub>
 </p>
 
-> **v1.2.0 · 江雾晨光（预发布）**　新增玻璃拟态和多套配色，修复改密后重连仍用旧密码的问题。想继续用稳定版？[下载 v1.1.1](https://github.com/PowerT-0704/We1Link/releases/tag/v1.1.1)。[查看预发布说明](https://github.com/PowerT-0704/We1Link/releases/tag/v1.2.0)
+> **[v1.2.9 · 智能切网与在线设备管理](https://github.com/PowerT-0704/We1Link/releases/tag/v1.2.9)**　支持宿舍有线与无线双向接续、免费校园网主动连接。首页可以恢复守护，也能查看在线设备、一次勾选多台并核实下线结果。
 
 ## 🚀 第一次连接
 
-1. **下载安装。** 若要试用预发布版，请从系统托盘退出旧版，再运行 [We1Link-Setup-1.2.0.exe](https://github.com/PowerT-0704/We1Link/releases/download/v1.2.0/We1Link-Setup-1.2.0.exe)。安装包未签名，请先[核对 SHA-256](docs/usage.md#verify)。
-2. **接入校园网。** 插入宿舍网线，或在 Windows 中连接校园 Wi-Fi。新用户需阅读隐私说明、选择统计范围并勾选参与在线守护统计，之后可在设置中退出。[了解两种统计范围 →](docs/usage.md#privacy)
-3. **填写账号。** 选择外观，输入学号、密码及运营商。已带 `@cm`、`@cu` 或 `@ct` 的账号可以直接粘贴。保存后点击「连接校园网」，首次使用宿舍网络时请核对并确认网络。
+1. **安装微连。** 下载 [We1Link-Setup-1.2.9.exe](https://github.com/PowerT-0704/We1Link/releases/download/v1.2.9/We1Link-Setup-1.2.9.exe)。安装包未签名，请先[核对 SHA-256](docs/usage.md#verify)。升级时请先从托盘退出旧版。
+2. **填写账号。** 首次使用需阅读隐私说明、选择[统计范围](docs/usage.md#privacy)并勾选参与在线守护统计，之后可在设置中退出。输入学号、校园网密码并选择宿舍运营商。也可直接粘贴带 `@ct`、`@cm` 或 `@cu` 的账号。只用免费网时，选择「仅使用免费校园网」。
+3. **接入校园网。** 插入宿舍网线或选择无线接入。宿舍 Wi-Fi 需先由 Windows 保存，开放的 `CDUTYB-WEB` 可以直接尝试连接。选择「保存并开始」，按首页提示点击「连接校园网」，首次使用宿舍网络时请核对并确认网络。
 
 > 想在开机后自动联网？先在前台成功连接一次，再打开「开机自启动」和「启动后自动连接」。[查看设置步骤与常见问题 →](docs/usage.md#auto)
 
@@ -40,12 +40,24 @@
 
 | 使用场景 | 微连能做什么 |
 | :--- | :--- |
-| 🔌 宿舍与教室之间 | 识别免费校园网、宿舍有线和宿舍 Wi-Fi，按网络选择账号后缀。默认由 Windows 连接无线网络，也可开启已保存校园 Wi-Fi 的自动接续。 |
-| 🛡️ 网络临时中断 | 监听网卡和路由变化，确认离线后再重连。检测间隔可设为 3–3600 秒，默认 10 秒。主动注销或暂停后保持离线。 |
+| 🔌 在寝室拔网线 | 在「自动」模式下开启[主动连接](docs/usage.md#wifi)，断开网线后立即查找校园 Wi-Fi。宿舍有线与 `WIFI-STU` 互切遇到设备满额时，[智能切网接续](docs/usage.md#handoff)仅尝试释放唯一匹配的本机原连接。 |
+| 📶 去教学楼上课 | 「无线守护」会开启主动连接。可选「宿舍优先」「仅宿舍」「仅免费」。纯学号只用免费网。已有私人热点连接时，微连会保留它。 |
+| 🛡️ 临时断网 | 确认离线后尝试重连。主动注销或暂停后停止自动重连。想继续守护，在首页点击「恢复守护」。 |
 | 👤 切换账号 | 保存多个账号、指定启动账号、隐藏学号。可用 Windows 系统加密保存密码，也可仅在本次运行使用。 |
-| 🖥️ 查看设备 | 在连接概览查看当前网络、本机地址和在线设备数量，按需刷新或前往校方自助服务。 |
 | 💬 查看校园消息 | 学校和开发者公告按来源分组，消息中心标出未读篇数。也可以在这里留言并查看回复。 |
-| 🌙 休息与节能 | 托盘常驻，效率模式可释放界面占用的内存。夜间节能时段可单独设置。 |
+| 🌙 夜间断网 | 进入夜间节能后降低检查频率，网卡状态变化时重新检测。平时也可开启效率模式，最小化到托盘时释放界面占用的内存。 |
+
+## 🖥️ 看看哪些设备还在线
+
+登录宿舍网后，在「连接概览」点击「查看在线设备」。微连通过校方认证页读取名单，显示 IP、MAC 和上线时间。可识别的本机连接会被锁定。需要校方页面时，点「进入校方管理页」。
+
+<p align="center">
+  <img src="docs/gallery/devices.webp" width="80%" alt="在线设备管理示例，本机受保护，可勾选多台其他设备" />
+  <br />
+  <sub>演示数据 · 下线会中断所选设备的网络连接，请先确认设备归属</sub>
+</p>
+
+有管理权限时，首次打开名单就可以多选。确认后，微连会逐台下线，每处理一台都重新读取校方名单。若某台仍「待核实」，微连会停止后续操作，刷新名单并清空勾选，避免重复下线。[怎样看懂下线结果？ →](docs/usage.md#devices)
 
 ## 🎨 四套外观，选你喜欢的那一套
 
@@ -53,7 +65,7 @@
 
 | [![新拟态雾霾蓝](docs/gallery/neumorphic-light.webp)](docs/gallery/neumorphic-light.webp) | [![玻璃拟态夜景](docs/gallery/glass-dark.webp)](docs/gallery/glass-dark.webp) |
 | :---: | :---: |
-| **新拟态 · 默认**<br>雾霾蓝、[樱花粉](docs/gallery/neumorphic-pink-dark.webp)和香芋紫 | **玻璃拟态 · 夜色**<br>隔着磨砂面板看[清晨的江面](docs/gallery/glass-light.webp) |
+| **新拟态 · 默认**<br>雾霾蓝、[樱花粉](docs/gallery/neumorphic-pink-dark.webp)和香芋紫 | **玻璃拟态 · 夜雾**<br>也可选择[霜白](docs/gallery/glass-light.webp)或跟随系统 |
 | [![现代渐变深色主题](docs/gallery/gradient-dark.webp)](docs/gallery/gradient-dark.webp) | [![液态玻璃主题](docs/gallery/liquid-light.webp)](docs/gallery/liquid-light.webp) |
 | **现代渐变 · 深色**<br>江面与双塔桥，也可以切换到[浅色](docs/gallery/gradient-light.webp) | **液态玻璃 · 冰川银蓝**<br>侧栏和顶栏透出桌面底色 |
 

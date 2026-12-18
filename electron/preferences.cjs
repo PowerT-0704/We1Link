@@ -18,7 +18,7 @@ function validatePreferences(value) {
     neumorphicPalette = 'default', gradientPalette = 'default', glassPalette = 'default',
     characterMode = 'expressive', reducedMotion, notices, quiet } = value || {};
   if (![theme, neumorphicTheme, gradientTheme, glassTheme].every(mode => ['light', 'dark', 'system'].includes(mode)) ||
-      !neumorphicPalettes.includes(neumorphicPalette) || !fullPalettes.includes(gradientPalette) || !fullPalettes.includes(glassPalette) ||
+      !neumorphicPalettes.includes(neumorphicPalette) || !fullPalettes.includes(gradientPalette) || glassPalette !== 'default' ||
       !['expressive', 'simple', 'static', 'off'].includes(characterMode) || typeof reducedMotion !== 'boolean' ||
       !['system', 'app', 'off'].includes(notices) || typeof quiet?.enabled !== 'boolean') throw new Error('偏好选项无效。');
   const { enabled, weekday, weekend, wake, exceptions } = quiet;
@@ -56,6 +56,7 @@ class Preferences {
       stored = JSON.parse(fs.readFileSync(this.file, 'utf8'));
       // Retired colours are accepted only when loading an older local profile.
       if (['mint', 'apricot'].includes(stored?.neumorphicPalette)) stored.neumorphicPalette = 'default';
+      if (['pink', 'violet', 'mint', 'apricot'].includes(stored?.glassPalette)) stored.glassPalette = 'default';
       this.value = validatePreferences(stored);
     } catch { stored = {}; this.value = defaults(); }
     // Older profiles may have only one colour mode. Keep explicit per-surface choices.

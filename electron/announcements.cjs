@@ -64,7 +64,7 @@ class Announcements {
 
   setScope({ settings, network }) {
     const campus = settings.profileId === 'builtin-cdut-yibin-ruijie';
-    const medium = network?.wireConnected ? 'wired' :
+    const medium = network && Object.hasOwn(network, 'activeMedium') ? network.activeMedium : network?.wireConnected ? 'wired' :
       network?.wireConnected === false && network.mode !== 'wired' && network.label ? 'wireless' : null;
     if (this.campus === campus && this.medium === medium) return;
     this.campus = campus;

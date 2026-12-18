@@ -22,7 +22,7 @@ export function CarrierPicker({ username, onChange, disabled }: {
         {Object.entries(carriers).map(([id, name]) => <option key={id} value={id}>{name} · @{id}</option>)}
       </select>
     </label>
-    <span>可直接粘贴完整账号，免费网自动使用学号</span>
+    <span>免费网用纯学号登录，密码沿用当前账号</span>
   </div>;
 }
 
@@ -57,7 +57,7 @@ export function colorKey(appearance: Appearance) {
 
 export function useColors(snapshot: Snapshot | null) {
   const appearance = snapshot?.settings.appearance ?? 'neumorphic';
-  const palette = appearance === 'liquid' ? 'default' : snapshot?.preferences[`${appearance}Palette`] ?? 'default';
+  const palette = appearance === 'neumorphic' || appearance === 'gradient' ? snapshot?.preferences[`${appearance}Palette`] ?? 'default' : 'default';
   const theme = snapshot?.preferences[colorKey(appearance)] ?? 'light';
   const reduce = snapshot?.preferences.reducedMotion ?? false;
   useLayoutEffect(() => {

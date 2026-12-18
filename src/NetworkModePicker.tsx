@@ -10,7 +10,7 @@ export function parseGuardInterval(input: string) {
   return /^\d+$/.test(value) && Number.isInteger(seconds) && seconds >= guardInterval.min && seconds <= guardInterval.max ? seconds : null;
 }
 
-const choices = [['auto', '自动识别', Network], ['wired', '仅有线', EthernetPort], ['wireless', '仅无线', Wifi]] as const;
+const choices = [['auto', '自动', Network], ['wired', '仅有线', EthernetPort], ['wireless', '无线守护', Wifi]] as const;
 
 export function NetworkModePicker({ labelledBy, value, disabled, onChange, segmented }: {
   labelledBy: string;

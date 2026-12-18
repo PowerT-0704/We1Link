@@ -1,0 +1,63 @@
+/* Keep the version and actions visible while reading several releases. */
+dialog.modal.upgrade-reader {
+  --update-gutter:clamp(22px,3vw,32px);
+  --update-halo:color-mix(in srgb,var(--accent) 14%,transparent);
+  width:min(560px,92vw); max-width:none; max-height:min(692px,88vh); padding:0;
+  overflow:hidden; color:var(--ink); font-variant-numeric:tabular-nums;
+}
+dialog.upgrade-reader[open] { display:flex; flex-direction:column; }
+.upgrade-hero,.upgrade-actions { display:flex; flex:none; align-items:center; justify-content:space-between; }
+.upgrade-hero {
+  position:relative; isolation:isolate; overflow:hidden; padding:24px var(--update-gutter);
+  border-bottom:1px solid var(--border);
+  background:radial-gradient(ellipse at 76% 30%,var(--update-halo),transparent 66%),linear-gradient(125deg,var(--tint),transparent);
+}
+.upgrade-version { display:flex; align-items:center; gap:10px; color:var(--sub); font-size:13px; font-weight:500; }
+.upgrade-version strong { color:var(--accent); font-size:14px; }
+.modal.upgrade-reader .upgrade-heading h2 { font-size:24px; line-height:1.36; font-weight:650; letter-spacing:.025em; margin:9px 0 0; outline:none; }
+.upgrade-orbit {
+  position:absolute; display:grid; place-items:center; right:14%; width:100px; height:100px;
+  border-radius:50%; color:var(--accent); background:var(--update-halo);
+}
+.upgrade-orbit::before,.upgrade-orbit::after {
+  position:absolute; content:""; inset:-18px; z-index:-1; border:1px solid color-mix(in srgb,var(--accent) 21%,transparent);
+  border-radius:50%; transform:scaleX(1.27) rotate(-22deg);
+}
+.upgrade-orbit::after { inset:-37px; opacity:.55; }
+.upgrade-orbit .dino-wrap { width:90px; }
+.upgrade-orbit>.lucide-sparkles { position:absolute; left:-17px; top:22px; }
+.upgrade-close {
+  position:absolute; top:13px; right:14px; display:grid; place-items:center; border-radius:50%; width:32px; height:32px;
+  background:transparent; color:var(--sub);
+}
+.upgrade-close:hover { background:var(--update-halo); color:var(--ink); }
+.upgrade-content {
+  min-height:0; overflow:auto; overscroll-behavior:contain; outline-offset:-3px;
+  padding:24px var(--update-gutter) 27px; user-select:text; scrollbar-width:thin; scrollbar-color:var(--border) transparent;
+}
+.upgrade-content section+section { border-top:1px solid var(--border); padding-top:22px; margin-top:24px; }
+.upgrade-content h3 { display:flex; align-items:center; gap:11px; font-size:17px; font-weight:650; line-height:1.5; }
+.upgrade-content h3 span {
+  padding:3px 9px; border-radius:7px; background:var(--tint); font-size:12px; color:var(--accent); font-weight:600;
+}
+.upgrade-content ul { list-style:none; padding:0; margin:14px 0 0; }
+.upgrade-content li { position:relative; padding-left:18px; line-height:1.78; font-size:13.5px; color:color-mix(in srgb,var(--ink) 84%,var(--sub)); }
+.upgrade-content li+li { margin-top:9px; }
+.upgrade-content li::before {
+  content:""; position:absolute; width:6px; height:6px; top:.68em; left:1px; border-radius:50%; background:var(--accent);
+}
+.upgrade-actions { padding:17px var(--update-gutter); border-top:1px solid var(--border); }
+.upgrade-actions .button { min-width:112px; }
+.upgrade-actions .text-button { font-size:12.5px; gap:7px; color:var(--accent); }
+:root[data-appearance=neumorphic] .upgrade-orbit { box-shadow:var(--raised); background:var(--surface); }
+:root[data-appearance=neumorphic] .upgrade-hero { background:var(--surface); }
+:root[data-appearance=gradient] .upgrade-hero { background:linear-gradient(118deg,var(--tint),color-mix(in srgb,var(--accent) 22%,var(--surface)),var(--tint)); }
+:root[data-appearance=liquid] .upgrade-orbit { box-shadow:inset 0 2px 5px #ffffff73,inset 0 -4px 12px var(--update-halo); }
+:root[data-appearance=glass] .upgrade-orbit { background:var(--lens); border:1px solid var(--rim); box-shadow:inset 0 1px var(--flare); }
+@media(max-height:610px) {
+  .upgrade-hero { padding-block:16px; }
+  .upgrade-orbit { width:76px; height:76px; }
+  .upgrade-orbit .dino-wrap { width:71px; }
+  .upgrade-actions { padding-block:12px; }
+  .upgrade-content { padding-block:18px; }
+}

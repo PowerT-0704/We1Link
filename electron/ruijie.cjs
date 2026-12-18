@@ -123,7 +123,31 @@ function userIndexFrom(url, text = '') {
   return value.length <= 512 && !/[\u0000-\u0020]/.test(value) ? value : '';
 }
 
-function createPortalSession(profile, requester, onSecret, approvedPortal) {
+// CDUTYB-WEB's login_bch.js uses this literal only inside the encrypted
+// password when the gateway omits mac. Never append it to the gateway query.
+function landingContext(url, profile, freeAddress, body) {
+  const required = profile.ruijie.passwordMode !== 'plain' && profile.ruijie.passwordWithMac !== false;
+  if (!freeAddress) return queryContext(url, required);
+  const params = url.searchParams;
+  const one = name => params.getAll(name).length === 1 && params.get(name);
+  const mismatch = (params.has('ssid') && one('ssid') !== 'CDUTYB-WEB') ||
+    (params.has('wlanuserip') && one('wlanuserip') !== freeAddress);
+  if (mismatch || params.getAll('mac').length > 1) {
+    throw new CampusError('免费网认证信息与当前无线连接不一致，已停止认证。', 'PORTAL_PARAMETERS');
+  }
+  if (params.has('mac')) return queryContext(url, required);
+  const controller = one('wlanacname');
+  const html = String(body).replace(/<!--[\s\S]*?-->/g, '');
+  const recognized = required && one('ssid') === 'CDUTYB-WEB' && one('wlanuserip') === freeAddress &&
+    controller && controller.length <= 256 && !/[\s\u0000-\u001f]/.test(controller) &&
+    [...params.keys()].every(k => ['ssid','wlanuserip','wlanacname'].includes(k)) &&
+    /<script\b[^>]*\ssrc=["'](?:http:\/\/10\.26\.30\.253(?::8080)?)?\/eportal\/interface\/index_files\/pc\/login_bch\.js(?:\?[^"']*)?["']/i.test(html) &&
+    /<input\b[^>]*\sid=["']passwordEncrypt["']/i.test(html);
+  if (!recognized) throw new CampusError('免费校园网认证参数不完整，请打开认证页检查。', 'PORTAL_PARAMETERS');
+  return { ...queryContext(url, false), passwordSuffix: '111111111' };
+}
+
+function createPortalSession(profile, requester, onSecret, approvedPortal, freeAddress) {
   const cookies = new Map();
   let discoveredEntry = profile.discoveredEntry;
   let landingUrl;
@@ -209,7 +233,7 @@ function createPortalSession(profile, requester, onSecret, approvedPortal) {
         return { online: true, userIndex, message: '已通过锐捷校园网认证。' };
       }
       if (current.origin === new URL(profile.homepage).origin && current.pathname.toLowerCase() === PATHS.login) {
-        const context = queryContext(current, profile.ruijie.passwordMode !== 'plain' && profile.ruijie.passwordWithMac !== false);
+        const context = landingContext(current, profile, freeAddress, response.body);
         landingUrl = current.href;
         remember(context.queryString); remember(context.mac);
         return { online: false, ...context, message: '当前尚未通过锐捷校园网认证。' };
@@ -250,7 +274,7 @@ function createPortalSession(profile, requester, onSecret, approvedPortal) {
   return { discover, api, remember };
 }
 
-async function readRuijieOverview(profile, requester, receiveAnnouncement) {
+async function readRuijieOverview(profile, requester, receiveAnnouncement, receiveDevice) {
   const origin = new URL(profile.homepage).origin;
   const request = (url, options, timeout) => {
     if (new URL(url).origin !== origin) throw new CampusError('门户信息来源无效。', 'PORTAL_REDIRECT');
@@ -275,29 +299,49 @@ async function readRuijieOverview(profile, requester, receiveAnnouncement) {
   const deviceCards = Array.isArray(cards) ? cards.filter(card => (card?.id === 'onlinedevice' && card.type === 'deviceNum') || card?.displayName === '在线设备') : [];
   const value = deviceCards.length === 1 ? String(deviceCards[0].value ?? '').trim() : '';
   const count = /^\d{1,5}$/.test(value) ? Number(value) : null;
+  // Only the main process can consume a freshly issued entry. Never put it in
+  // the cached overview, the renderer, an external command line or diagnostics.
+  if (account && count && deviceCards[0].id === 'onlinedevice' && deviceCards[0].type === 'deviceNum') {
+    receiveDevice?.({ account, count, ip:response.userIp, mac:response.userMac, entry:deviceCards[0].url });
+  }
   return displayName || account || count !== null ? { status: 'ready', name: displayName, deviceCount: count, ...(account ? { account } : {}) } : { status: 'unavailable' };
 }
 
-// 服务器拒绝文案 → 可操作提示（含成都理工大学宜宾校区实测样本与常见锐捷文案）。
+// Match the portal's reason before adding a local hint. Only an explicit
+// concurrent-device limit can authorize a delayed handoff retry.
+const DEVICE_COUNT = '(?:同时在线(?:设备|终端|用户)?(?:人数|数量|个数|数)?|在线(?:设备|终端)(?:数量|个数|数)?|(?:设备|终端)(?:数量|数)|在线并发数)';
+const DEVICE_LIMIT = new RegExp(
+  `${DEVICE_COUNT}(?:已经|已)?(?:超限|满|(?:达到?|超过|超出)了?(?:上限|限制|限额|最大值|最大数量))|` +
+  `(?:达到?|超过|超出)了?(?:最大${DEVICE_COUNT}|${DEVICE_COUNT}的?(?:上限|限制|限额))`
+);
 const REJECTION_HINTS = [
-  [/用户名或密码错误|用户名或者密码错误|账号或密码错误|密码错误/, '账号或密码未被服务器接受：请确认使用完整账号（例如学号加运营商后缀，如 @ct），并可在学校自助服务平台核对或找回密码后重试。'],
-  [/同时在线上限|在线设备|设备.{0,8}(?:上限|超限)|超出.{0,8}(?:限制|数量)/, '账号在线设备数可能已达上限：请打开学校自助服务平台下线其它设备后重试。'],
-  [/欠费|余额|停机|欠款|已过期|到期|套餐/, '账号状态可能异常（欠费或套餐到期）：请到学校自助服务平台处理后再试。'],
-  [/不存在|无此用户|未注册|未开通|未绑定/, '账号可能尚未开通或未绑定校园网：请先在自助服务平台完成绑定后再试。'],
+  [/锁定|被锁|冻结|(?:密码|尝试|登录|登陆|认证|失败|错误).{0,8}次数.{0,8}(?:上限|超限|限制|过多|太多)/, 'locked', '账号被锁定或认证次数受限，请稍后再试或联系学校网络中心。'],
+  [/(?:密码|用户名|账号|帐号)(?:错误|不正确|不匹配|有误)/, 'credentials', '账号或密码未被服务器接受：请确认使用完整账号（例如学号加运营商后缀，如 @ct），并可在学校自助服务平台核对或找回密码后重试。'],
+  [/不存在|无此用户|未注册|未开通|未绑定/, 'unbound', '账号可能尚未开通或未绑定校园网：请先在自助服务平台完成绑定后再试。'],
+  [/欠费|余额不足|停机|欠款|已过期|到期|套餐失效/, 'subscription', '账号状态可能异常（欠费或套餐到期）：请到学校自助服务平台处理后再试。'],
+  [DEVICE_LIMIT, 'device-limit', '账号在线设备数可能已达上限：请打开学校自助服务平台下线其它设备后重试。'],
 ];
 
 function rejected(data, operation) {
   const detail = typeof data.message === 'string' ? data.message.slice(0, 300) : '';
   if (/验证码|captcha/i.test(detail)) throw new CampusError('锐捷认证需要验证码，请打开认证页完成验证后再检测状态。', 'CAPTCHA_REQUIRED');
-  const hint = REJECTION_HINTS.find(([pattern]) => pattern.test(detail))?.[1] || '';
+  const text = detail.replace(/\s/g, '');
+  // Ambiguous messages, binding quotas and truncated explanations cannot
+  // justify submitting credentials again.
+  const ambiguous = detail !== data.message || /绑定|注册|密码|次数|是否|如果|未达|未超|没有|并非|不超/.test(text);
+  const [, reason = 'unknown', hint = ''] = REJECTION_HINTS.find(([pattern, type]) =>
+    (type !== 'device-limit' || !ambiguous) && pattern.test(text)) || [];
   if (operation === 'logout') {
     throw new CampusError(`锐捷注销未成功。${hint ? ` ${hint}` : ''}${detail ? ` 服务器提示：${detail}` : ''}`, 'AUTH_REJECTED');
   }
-  throw new CampusError(`${hint || '锐捷认证被拒绝，请检查账号、密码和网络服务。'}${detail ? ` 服务器提示：${detail}` : ''}`, 'AUTH_REJECTED');
+  const error = new CampusError(`${hint || '锐捷认证被拒绝，请检查账号、密码和网络服务。'}${detail ? ` 服务器提示：${detail}` : ''}`, 'AUTH_REJECTED');
+  error.rejectionReason = reason;
+  throw error;
 }
 
 async function ruijieOperation(profile, operation, context, requester, onSecret = () => {}) {
-  let portal = createPortalSession(profile, requester, onSecret, context.approvedPortal);
+  const freeAddress = context.yibin && profile.id === 'builtin-cdut-yibin-ruijie' ? context.freeAddress : null;
+  let portal = createPortalSession(profile, requester, onSecret, context.approvedPortal, freeAddress);
   let status;
   try { status = await portal.discover(); }
   catch (error) {
@@ -305,7 +349,7 @@ async function ruijieOperation(profile, operation, context, requester, onSecret 
     if (!context.rediscover || !error.fromSuccessRedirect || operation === 'logout') throw error;
     const entry = await context.rediscover();
     if (!entry) throw error;
-    portal = createPortalSession({ ...profile, discoveredEntry: entry }, requester, onSecret, context.approvedPortal);
+    portal = createPortalSession({ ...profile, discoveredEntry: entry }, requester, onSecret, context.approvedPortal, freeAddress);
     status = await portal.discover();
   }
   if (operation === 'status') return { online: status.online, message: status.message };
@@ -328,7 +372,7 @@ async function ruijieOperation(profile, operation, context, requester, onSecret 
     }
     let password = context.password;
     if (!plainPassword) {
-      const secret = profile.ruijie.passwordWithMac === false ? context.password : `${context.password}>${status.mac}`;
+      const secret = profile.ruijie.passwordWithMac === false ? context.password : `${context.password}>${status.passwordSuffix ?? status.mac}`;
       password = profile.ruijie.passwordEncoding === 'utf8' ? rsaEncryptUtf8(secret, publicKey) : rsaEncrypt(secret, publicKey);
     }
     portal.remember(password);
