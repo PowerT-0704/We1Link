@@ -85,7 +85,4 @@ nav { position:relative; }
   animation:none!important; transition:none!important; scroll-behavior:auto!important;
 }
 
-:root[data-reduce=true] .saved-account-face { transform:none!important; }
-:root[data-reduce=true] .saved-account-face::before { opacity:0!important; }
-
 :root[data-theme=dark] { color-scheme:dark; }

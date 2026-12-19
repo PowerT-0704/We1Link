@@ -5,8 +5,9 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { randomId } = require('./online-protocol.cjs');
 
-const REFRESH_INTERVAL = 300_000;
-const FOREGROUND_REFRESH_INTERVAL = 20_000;
+const REFRESH_INTERVAL = 10_000;
+const REFRESH_SPREAD = 1_000;
+const MAX_BACKOFF = 300_000;
 const MAX_TIMER = 2_147_483_647;
 
 function validHistory(value, now) {
@@ -17,7 +18,7 @@ function validHistory(value, now) {
 }
 
 class Announcements {
-  constructor({ directory, preference, fetchNotices, onChange, notify, onActivate, now = Date.now, schedule = setTimeout, cancel = clearTimeout }) {
+  constructor({ directory, preference, fetchNotices, onChange, notify, onActivate, now = Date.now, schedule = setTimeout, cancel = clearTimeout, random = Math.random }) {
     this.file = path.join(directory, 'online-announcements.json');
     this.fetchNotices = fetchNotices;
     this.preference = preference;
@@ -27,6 +28,9 @@ class Announcements {
     this.now = now;
     this.schedule = schedule;
     this.cancel = cancel;
+    this.random = random;
+    this.failures = 0;
+    this.generation = 0;
     this.all = [];
     this.notifications = new Map();
     this.visible = false;
@@ -92,7 +96,7 @@ class Announcements {
     return {
       notices: this.preference ? active : active.filter(confirmed),
       unreadIds: active.filter(item => !confirmed(item)).map(item => item.id),
-      pending: (!this.preference || this.preference() === 'app') && this.history.imported && this.visible ? active.find(item => !confirmed(item)) ?? null : null,
+      pending: this.preference?.() !== 'off' && this.history.imported && this.visible && this.focused ? active.find(item => !confirmed(item)) ?? null : null,
       requested: requested || null,
     };
   }
@@ -122,12 +126,15 @@ class Announcements {
       }
     }
     const mode = this.preference?.();
-    if (!this.suspended && this.history.imported && (mode ? mode === 'system' : !this.focused) && this.notify) {
+    if (!this.suspended && this.history.imported && this.notify) {
       let changed = false;
       for (const item of unread) {
         if (this.history.notified[item.id]?.revision === item.revision) continue;
         this.history.notified[item.id] = { revision: item.revision, expiresAt: item.endsAt };
         changed = true;
+        // The legacy callback also commits the channel choice on first sight.
+        // A later blur must not replay a revision already offered in-app.
+        if (this.focused || (mode && mode !== 'system')) continue;
         const close = this.notify(item, () => {
           if (this.disposed || !this.relevant().some(active => active.id === item.id && active.revision === item.revision)) return;
           this.requested = { id: item.id, revision: item.revision };
@@ -150,19 +157,49 @@ class Announcements {
     this.expiry?.unref?.();
   }
 
+  start() {
+    if (this.disposed || this.suspended || this.request || this.nextAt !== undefined) return;
+    // Spread simultaneous starts once. All subsequent healthy polls are
+    // measured from the actual start of the previous request.
+    this.scheduleRefresh(this.now() + Math.floor(this.random() * REFRESH_SPREAD));
+  }
+
+  scheduleRefresh(at) {
+    this.cancel(this.timer);
+    this.nextAt = at;
+    this.timer = this.schedule(() => { void this.refresh(); }, Math.max(1, at - this.now()));
+    this.timer?.unref?.();
+  }
+
   refreshIfStale() {
     if (this.request) return this.request;
-    if (this.lastAttempt !== undefined && this.now() - this.lastAttempt < FOREGROUND_REFRESH_INTERVAL) return;
+    if (this.nextAt > this.now()) return;
     return this.refresh();
+  }
+
+  networkRestored() {
+    // Do not postpone a healthy poll or replace a server Retry-After.
+    if (!this.failures || this.suspended || this.request || this.disposed ||
+        this.throttledUntil > this.now()) return;
+    this.retryAt = undefined;
+    this.scheduleRefresh(Math.min(this.nextAt, this.now() + Math.floor(this.random() * REFRESH_SPREAD)));
   }
 
   refresh() {
     if (this.disposed || this.suspended) return;
     if (this.request) return this.request;
-    this.lastAttempt = this.now();
+    const started = this.now();
+    if (this.retryAt > started) {
+      this.scheduleRefresh(this.retryAt);
+      return;
+    }
+    const generation = this.generation;
+    let nextAt = started + REFRESH_INTERVAL;
     this.cancel(this.timer);
-    this.request = Promise.resolve().then(this.fetchNotices).then(items => {
-      if (this.disposed) return;
+    this.request = Promise.resolve().then(() => {
+      if (!this.disposed && generation === this.generation) return this.fetchNotices();
+    }).then(items => {
+      if (this.disposed || generation !== this.generation) return;
       // Developer data must never select the portal-specific rendering branch.
       this.all = items.map(item => {
         if (!Object.hasOwn(item, 'source')) return item;
@@ -182,25 +219,40 @@ class Announcements {
       }
       this.publish();
       this.scheduleExpiry();
-    }).catch(() => {
-      // Keep the last successful list until its entries expire.
+      this.failures = 0;
+      this.retryAt = undefined;
+      this.throttledUntil = undefined;
+    }).catch(error => {
+      if (this.disposed || (generation !== this.generation && !error?.retryAt)) return;
+      // Keep the last successful list until expiry. Never bypass Retry-After
+      // on focus or wake, even if it is longer than the local backoff.
+      this.failures = Math.min(5, this.failures + 1);
+      const delay = Math.min(MAX_BACKOFF, REFRESH_INTERVAL * 2 ** this.failures);
+      this.throttledUntil = error?.retryAt;
+      this.retryAt = Math.max(this.now() + delay, this.throttledUntil || 0) + Math.floor(this.random() * REFRESH_SPREAD);
+      nextAt = this.retryAt;
     }).finally(() => {
       this.request = null;
       if (this.disposed || this.suspended) return;
-      this.timer = this.schedule(() => { void this.refresh(); }, REFRESH_INTERVAL);
-      this.timer?.unref?.();
+      // Discard an in-flight response from before suspend and replace it once.
+      if (generation !== this.generation) return this.refresh();
+      this.scheduleRefresh(nextAt);
     });
     return this.request;
   }
 
   suspend() {
+    this.generation++;
     this.suspended = true;
     this.cancel(this.timer);
   }
 
   resume() {
+    if (!this.suspended) return this.refreshIfStale();
     this.suspended = false;
-    this.publish();
+    // The network may have recovered while asleep. Only a server deadline
+    // should block the first post-wake check.
+    this.retryAt = this.throttledUntil;
     return this.refresh();
   }
 

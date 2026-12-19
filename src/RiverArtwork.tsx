@@ -10,7 +10,7 @@ export function RiverArtwork() {
       <path d="M0 150 Q180 149 250 124 T414 137 C500 171 561 98 643 110 S734 161 834 133 L960 93V204H0Z" opacity=".44"/>
     </g>
     <g stroke="currentColor" fill="none" strokeLinecap="round" opacity=".68">
-      <path d="M454 65q6 -1 10 4q3 -6 10 -6M480 53q4 0 6 3q3 -4 8 -4M421 51q6 0 10 4q3 -6 11 -6" strokeWidth="1.8"/>
+      <path className="birds" d="M454 65q6 -1 10 4q3 -6 10 -6M480 53q4 0 6 3q3 -4 8 -4M421 51q6 0 10 4q3 -6 11 -6" strokeWidth="1.8"/>
       <path d="M333 148L704 148M441 148V110M614 150V103" strokeWidth="3"/>
       <path d="M366 148L441 111L503 148M535 148L614 104L700 148M399 148L441 111L483 148M554 148L614 104L672 148M419 148L441 111L463 148M582 148L614 104L645 148"/>
     </g>

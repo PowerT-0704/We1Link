@@ -7,6 +7,7 @@ export type NeumorphicPaletteId = 'default' | 'pink' | 'violet';
 export type PaletteId = NeumorphicPaletteId | 'mint' | 'apricot';
 export type ColorMode = 'light' | 'dark' | 'system';
 export type CharacterMode = 'expressive' | 'simple' | 'static' | 'off';
+export type InteractionEffects = 'off' | 'light' | 'enhanced';
 export interface Settings { profileId: string; username: string; rememberPassword: boolean; autoLaunch: boolean; autoConnect: boolean; autoReconnect: boolean; reconnectIntervalSeconds: number; minimizeToTray: boolean; efficiencyMode: boolean; appearance: Appearance; accountVisibility: AccountVisibility; parameters: Record<string, string> }
 export interface CredentialStatus { storage: 'encrypted' | 'session' | 'none'; available: boolean; needsRetry: boolean; message: string }
 export interface CredentialInput { username: string; password: string; rememberPassword?: boolean }
@@ -15,7 +16,7 @@ export type OnboardingInput = CredentialInput & { privacyAcknowledged: true; par
 export type PortalOverview = ({ status: 'ready'; name: string | null; account?: string; deviceCount: number | null } | { status: 'unavailable' }) & { localAddress?: string };
 export interface DeviceList {
   token: string;
-  devices: { key: string; ip: string; mac: string; startedAt: string; local: boolean; locked: boolean }[];
+  devices: { key: string; ip: string; mac: string; startedAt: string; local: boolean; localMedium: 'wired' | 'wireless' | null; locked: boolean }[];
   canManage: boolean;
   canBatch: boolean;
 }
@@ -199,6 +200,7 @@ export interface AppearanceSettings {
   gradientPalette: PaletteId;
   glassPalette: 'default';
   characterMode: CharacterMode;
+  interactionEffects: InteractionEffects;
   reducedMotion: boolean;
 }
 export interface Preferences extends AppearanceSettings { quiet: QuietHoursSettings; notices: 'system' | 'app' | 'off' }

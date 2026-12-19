@@ -117,6 +117,7 @@ async function exercise(t, direction, change) {
   };
   const provider = createDeviceHandoff(observer, {
     open:async (options, retain) => {
+      assert.equal(options.preflight,true);
       const ok = retain({ original, listFrame:() => state.limit === state.reads ? frame : null, state,
         isolated:{ webRequest:{ onBeforeRequest:cb => { handler = cb; },
           onCompleted:cb => { completed = cb; }, onErrorOccurred:cb => { failed = cb; } } }, dispose:async () => { disposed++; } });
@@ -136,6 +137,23 @@ async function exercise(t, direction, change) {
   assert.equal(manager.ready()[target.adapter.type],true);
   assert.equal(send({ url:list, method:'GET', resourceType:'subFrame' }), false);
   const job = { account, scope:target, valid, verifyTarget:async () => change === 'online', verifyRoute:async () => true };
+  if (change==='renewal-virtual' || change==='renewal-mismatch') {
+    const sourceLive={...observer};
+    Object.assign(observer,{ wireConnected:source.adapter.type==='wired', rows:[source.adapter], route:async()=>null,
+      routeDetail:async (_,index) => index===undefined ? {row:null,reason:'virtual'} :
+        {row:change==='renewal-mismatch' ? target.adapter : source.adapter,reason:'ready'} });
+    assert.equal(await provider.deferRefresh(source,valid),false);
+    delete observer.routeDetail;
+    Object.assign(observer,sourceLive);
+  }
+  if (change==='target-virtual') {
+    observer.route=async()=>null;
+    observer.routeDetail=async (_,index)=>index===undefined ? {row:null,reason:'virtual'} : {row:target.adapter,reason:'ready'};
+    assert.deepEqual(await manager.release(job),{status:'retry',reason:'route',matches:0,attempts:0,dispatch:'none'});
+    assert.equal(refreshes+clicks+writes,0);
+    manager.clear();
+    return;
+  }
   if (change === 'renewal-route') {
     const switched = { ...observer };
     Object.assign(observer,{ wireConnected:source.adapter.type === 'wired', rows:[source.adapter],
@@ -174,7 +192,7 @@ async function exercise(t, direction, change) {
   const outcome = await manager.release(job);
   assert.equal((await manager.release(job)).attempts,0);
   assert.equal(disposed,1);
-  const released = !change || ['management-late','slow-list','renewal-route','pending-get','timeout-get',
+  const released = !change || ['management-late','slow-list','renewal-route','renewal-virtual','renewal-mismatch','pending-get','timeout-get',
     'settled-list','settled-get'].includes(change);
   const uncertain = ['route-after-write','slow-confirmation','confirmation-error'].includes(change);
   assert.equal(writes,released || uncertain ? 1 : 0);
@@ -201,7 +219,7 @@ for (const source of ['wired','wireless']) {
   for (const change of [null,'route','peer','misdirect','online','extra-row','redraw','stale',
     'management-late','slow-list','login-redirect','password','route-after-write','slow-confirmation','late-route-and-peer',
     'renewal-route','pending-get','timeout-get','unknown-error','error-callback-200','unauthorized','server-error','confirmation-error',
-    'settled-get','settled-list','pending-expired','expired-list']) {
+    'settled-get','settled-list','pending-expired','expired-list','renewal-virtual','renewal-mismatch','target-virtual']) {
     test('packaged device provider from ' + source + ' / ' + (change || 'only original, 200 + net::OK'), t => exercise(t, source, change));
   }
 }

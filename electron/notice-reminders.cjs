@@ -87,7 +87,9 @@ class NoticeReminders {
       this.batches.push(batch);
       changed = true;
       const fresh = added.filter(key => !this.notified.has(key) && !this.muted.has(key));
-      if (fresh.length && this.enabled() && this.notify) {
+      // Pick the channel when we discover the batch. Focus changes may reveal
+      // unread content, but must never reissue it as a Windows notification.
+      if (fresh.length && !this.foreground && this.enabled() && this.notify) {
         this.dispatch(batch, fresh, fresh.map(key => items.get(key).title));
       } else {
         this.remember(this.muted, fresh);

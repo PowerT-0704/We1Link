@@ -6,11 +6,8 @@
 @container (max-width: 540px) { .account-settings-body { grid-template-columns: minmax(0, 1fr); } }
 
 .saved-account-card {
-  --saved-tilt-limit: 2deg;
-  --saved-highlight: #ffffffe8;
   position: relative;
   min-width: 0;
-  perspective: 640px;
 }
 .saved-account-face {
   position: relative;
@@ -26,16 +23,6 @@
   color: #294a3d;
   background: linear-gradient(125deg, #f7fcf9 0%, #eef6f2 76%, #e7f2eb 100%);
   box-shadow: 0 4px 12px #23534209;
-}
-.saved-account-face::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(ellipse 205px 124px at var(--saved-light-x, 50%) var(--saved-light-y, 50%), var(--saved-highlight), transparent 100%);
 }
 .saved-account-emblem {
   display: grid;
@@ -124,7 +111,6 @@
 .account-switch-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 11px; }
 .account-switch-modal .modal-actions { flex-wrap: wrap; }
 
-:root[data-appearance='liquid'][data-theme] .saved-account-card { --saved-tilt-limit: 4deg; --saved-highlight: #ffffffeb; }
 :root[data-appearance='liquid'][data-theme] .saved-account-face {
   border-color: #f8fbff;
   background: linear-gradient(125deg, #fcfdff 0%, #edf5ff 54%, #dae6fb 100%);
@@ -138,13 +124,6 @@
   .home-saved-account :is(.saved-account-identity, .saved-account-details) {
     animation: saved-account-enter 220ms cubic-bezier(.2, .7, .3, 1) both;
   }
-  .saved-account-face {
-    transform: rotateX(calc(var(--saved-tilt-x, 0) * var(--saved-tilt-limit))) rotateY(calc(var(--saved-tilt-y, 0) * var(--saved-tilt-limit)));
-    transition: transform 190ms cubic-bezier(.2, .7, .3, 1);
-  }
-  .saved-account-face::before { transition: opacity 180ms ease-out; }
-  .saved-account-card[data-tracking] .saved-account-face { transition-duration: 75ms; }
-  .saved-account-card[data-tracking] .saved-account-face::before { opacity: 1; }
   .home-saved-account .saved-account-emblem { animation: saved-emblem-focus 200ms ease-out both; }
 }
 @keyframes saved-emblem-focus {

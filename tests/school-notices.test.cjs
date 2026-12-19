@@ -69,6 +69,7 @@ test('developer notices are visible in silent mode and notify only once with rev
   t.after(() => notices.dispose());
   notices.setWindowState(true, true);
   await notices.refresh();
+  notices.setWindowState(false, false);
   revision++;
   await notices.refresh();
   await notices.refresh();

@@ -1,6 +1,6 @@
 'use strict';
 
-const { openDeviceList, allowRead, sameRoute, loginPath } = require('./device-inspector.cjs');
+const { openDeviceList, allowRead, loginPath } = require('./device-inspector.cjs');
 const { matchesLocalDevice, SELF_SERVICE_URL } = require('./device-view.cjs');
 const { inspectFrame } = require('./device-binding.cjs');
 const { uploadText } = require('./device-request.cjs');
@@ -23,7 +23,8 @@ async function acquire(options, official) {
     return null;
   }
   let view;
-  const sessions = await openDeviceList({ observer, scope, account, count, current:active, onFailure }, context => {
+  const sessions = await openDeviceList({ observer, scope, account, count, current:active, onFailure,
+    onRoute:options.onRoute }, context => {
     const { original, latest } = context;
     const frame = context.listFrame();
     const locals = latest.sessions.filter(row => row.ip === scope.localAddress);
@@ -65,11 +66,15 @@ async function acquire(options, official) {
   if (!official) {
     // openDeviceList has already blocked all traffic. Only the caller's
     // separately confirmed one-shot gate can temporarily replace that rule.
-    return { original, latest, sessions, isolated, state, listFrame, valid, dispose, closed };
+    return { original, latest, sessions, isolated, state, listFrame, valid, dispose, closed, verifyRoute:view.verifyRoute };
   }
-  const routed = async () => valid() && await sameRoute(observer, scope, valid) && valid();
+  const routed = async () => valid() && await view.verifyRoute(valid) && valid();
   try {
-    if (!await routed()) throw new Error('route');
+    if (!await routed()) {
+      await dispose();
+      onFailure?.('route');
+      return null;
+    }
     showOfficial({ window, isolated, original, latest, frame, account, parent, state, local, observer,
       valid, routed, dispose, canManage:options.canManage,
       verifyOfficial:options.verifyOfficial, onAdmitted:options.onAdmitted });
@@ -88,7 +93,7 @@ async function acquire(options, official) {
     return { valid, dispose, closed };
   } catch {
     await dispose();
-    onFailure?.('route');
+    onFailure?.('window');
     return null;
   }
 }

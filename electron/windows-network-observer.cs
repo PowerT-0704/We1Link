@@ -200,6 +200,14 @@ public static class NetworkObserver
 
     // A disconnected adapter can still have a live campus session. Query only
     // for interactive device management and never include this in change events.
+    private static void AddLocalMac(Dictionary<string, string> macs, string mac, string medium)
+    {
+        if (mac == "000000000000") return;
+        string previous;
+        // A shared or cloned address cannot prove one particular medium.
+        macs[mac] = macs.TryGetValue(mac, out previous) && previous != medium ? "both" : medium;
+    }
+
     private static string LocalMacs()
     {
         IntPtr table;
@@ -209,19 +217,21 @@ public static class NetworkObserver
             int offset = Marshal.OffsetOf(typeof(InterfaceTable), "First").ToInt32();
             int size = Marshal.SizeOf(typeof(InterfaceRow));
             int count = Marshal.ReadInt32(table);
-            var macs = new HashSet<string>();
+            var macs = new Dictionary<string, string>();
             for (int index = 0; index < count; index++)
             {
                 var row = (InterfaceRow)Marshal.PtrToStructure(IntPtr.Add(table, offset + index * size), typeof(InterfaceRow));
-                if (!IsPhysicalAdapter(row) || Medium((NetworkInterfaceType)row.Type) == null) continue;
+                string medium = Medium((NetworkInterfaceType)row.Type);
+                if (!IsPhysicalAdapter(row) || medium == null) continue;
                 if (row.AddressLength != 6) return "";
                 string current = BitConverter.ToString(row.PhysicalAddress, 0, 6).Replace("-", "");
                 string permanent = BitConverter.ToString(row.PermanentAddress, 0, 6).Replace("-", "");
                 if (current == "000000000000" && permanent == "000000000000") return "";
-                if (current != "000000000000") macs.Add(current);
-                if (permanent != "000000000000") macs.Add(permanent);
+                AddLocalMac(macs, current, medium);
+                AddLocalMac(macs, permanent, medium);
             }
-            return String.Join(",", macs);
+            // Keep the original M address field intact for older readers.
+            return String.Join(",", macs.Keys) + "\t" + String.Join(",", macs.Values);
         }
         finally { FreeMibTable(table); }
     }
@@ -450,14 +460,26 @@ public static class NetworkObserver
         }
     }
 
-    private static string FindRoute(IPAddress address, uint preferredIndex)
+    private static string FindRoute(IPAddress address, uint preferredIndex, out string reason)
     {
+        reason = "missing";
         uint index;
         uint destination = BitConverter.ToUInt32(address.GetAddressBytes(), 0);
         string row, issue;
         if (preferredIndex == 0)
-            return GetBestInterface(destination, out index) == 0 && index > 0 &&
-                Connected(index, out issue).TryGetValue((int)index, out row) ? row : "";
+        {
+            if (GetBestInterface(destination, out index) != 0 || index == 0) return "";
+            var nic = new InterfaceRow { Index = index };
+            if (GetIfEntry2(ref nic) != 0) return "";
+            // Distinguish an active virtual default from an unidentified or
+            // disconnected physical link. Neither is itself a trusted route.
+            if ((nic.Flags & HardwareInterface) == 0 && nic.OperStatus == 1)
+            {
+                reason = "virtual";
+                return "";
+            }
+            return Connected(index, out issue).TryGetValue((int)index, out row) ? row : "";
+        }
 
         var endpoint = new SocketAddress { Family = IPv4, Address = destination };
         ForwardRow route;
@@ -479,21 +501,26 @@ public static class NetworkObserver
         lock (Output)
         {
             var row = "";
+            var reason = "missing";
             try
             {
                 IPAddress address;
                 if (IPAddress.TryParse(destination, out address) && address.AddressFamily == AddressFamily.InterNetwork)
-                    row = FindRoute(address, preferredIndex);
+                    row = FindRoute(address, preferredIndex, out reason);
             }
             catch (Exception) { row = ""; }
             string link = PublishWiredLink();
             if (!String.IsNullOrEmpty(row))
             {
                 string medium = row.Split(',')[2];
-                if (link == "?" || (medium == "wired" && link != "1") ||
-                    (medium == "wireless" && link == "1" && preferredIndex == 0)) row = "";
+                if (link == "?" || (medium == "wired" && link != "1")) row = "";
+                else if (medium == "wireless" && link == "1" && preferredIndex == 0)
+                {
+                    reason = "mismatch";
+                    row = "";
+                }
             }
-            Console.WriteLine("R\t" + id + "\t" + row);
+            Console.WriteLine("R\t" + id + "\t" + row + (row == "" ? "\t" + reason : ""));
         }
     }
 

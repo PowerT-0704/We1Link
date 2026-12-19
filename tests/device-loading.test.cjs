@@ -20,12 +20,21 @@ const list = new URL('mock/portal_onlinedevice_list.jsf', SELF_SERVICE_URL).href
 
 async function read(change, failure) {
   const events = [], pauses = [];
+  const preflight = change.startsWith('bound-');
+  const lifecycle = [];
+  let retained, direct = false;
   let before, completed, failed, reads = 0, inspections = 0, destroyed = false, extras = 0, visits = 0;
   const controller = new AbortController();
   const adapter = { index:4, type:'wired', networkId:'fixture', addresses:['192.0.2.4'] };
   const scope = { adapter, pinned:true, signal:controller.signal, localAddress:adapter.addresses[0] };
   const observer = { route:async () => change === 'route' ? null :
     change === 'route-mismatch' ? { ...adapter, index:5 } : adapter };
+  if (preflight) observer.routeDetail = async (host,index) => {
+    if (index === undefined) return { row:null, reason:'virtual' };
+    assert.equal(index,adapter.index);
+    if (change === 'bound-wrong' || (direct && change === 'bound-changed')) return { row:{ ...adapter,index:8 } };
+    return { row:adapter, reason:'ready' };
+  };
   const send = (url, resourceType, id) => {
     let allowed = false;
     before({ url, method:'GET', resourceType, id }, reply => { allowed = !reply.cancel; });
@@ -42,7 +51,8 @@ async function read(change, failure) {
     url:list,
     reload() { send(list, 'subFrame', ++reads); return true; },
     async executeJavaScript(code) {
-      const loading = change === 'loading' || (change === 'late-document' && reads === 2 && extras < 2);
+      const loading = change === 'loading' || (change === 'late-document' && reads === 2 && extras < 2) ||
+        (change === 'bound-slow' && reads === 2 && extras < 8);
       const document = { readyState:loading ? 'interactive' : 'complete', querySelectorAll:() => [] };
       return vm.runInNewContext(code, { document, performance:{ timeOrigin:change === 'stale' ? 1 : reads } });
     },
@@ -50,8 +60,22 @@ async function read(change, failure) {
   const isolated = {
     webRequest:{ onCompleted:fn => { completed = fn; }, onErrorOccurred:fn => { failed = fn; },
       onBeforeRequest:fn => { before = fn; } },
-    setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, on() {}, setProxy() {},
-    closeAllConnections() {}, clearStorageData() {},
+    setPermissionRequestHandler() {}, setPermissionCheckHandler() {}, on() {},
+    async setProxy({mode}) {
+      if (!preflight) return;
+      lifecycle.push(mode);
+      direct = mode === 'direct';
+      if (change === 'bound-abort') controller.abort();
+    },
+    async resolveProxy(origin) {
+      lifecycle.push('verify ' + origin);
+      return change === 'bound-stuck' ? 'PROXY 127.0.0.1:1' : 'DIRECT';
+    },
+    async closeAllConnections() {
+      lifecycle.push('drain');
+      if (change === 'bound-drain') throw Error('cannot close old connections');
+    },
+    async clearStorageData() { lifecycle.push('clear'); },
   };
   class BrowserWindow {
     webContents = {
@@ -80,6 +104,18 @@ async function read(change, failure) {
   const roster = { sessions:[{}], same:() => change !== 'peers', belongsTo:() => change !== 'identity' };
   const dependencies = {
     electron:{ BrowserWindow, session:{ fromPartition:() => isolated } },
+    './device-channel.cjs':{ ...load('./device-channel.cjs'), bindViewer:async (session, address, live) => {
+      assert.equal(session,isolated);
+      assert.equal(address,scope.localAddress);
+      assert.ok(live());
+      lifecycle.push('bind');
+      if (change === 'bound-failed') throw Error('bind failed');
+      return () => {
+        let blocked;
+        before({ url:list, method:'GET', resourceType:'subFrame' }, r => { blocked = r.cancel; });
+        lifecycle.push(blocked ? 'disconnect' : 'leak');
+      };
+    } },
     'node:timers/promises':{ setTimeout:delay },
     './device-binding.cjs':{ inspectFrame:async () => {
       inspections++;
@@ -88,10 +124,45 @@ async function read(change, failure) {
   };
   const module = { exports:{} };
   script.runInNewContext({ module, URL, URLSearchParams, setTimeout, clearTimeout, require:id => dependencies[id] ?? load(id) });
-  const sessions = await module.exports.openDeviceList({ observer, scope, current:() => !controller.signal.aborted,
-    account:'mock', count:1, onFailure:reason => events.push(reason) });
-  return { sessions, events, pauses, reads, inspections, destroyed, extras, visits };
+  const sessions = await module.exports.openDeviceList({ observer, scope, preflight, current:() => !controller.signal.aborted,
+    account:'mock', count:1, onFailure:reason => events.push(reason) }, preflight ? context => {
+    if (context.window || context.verifyRoute || context.state.enrolling) return false;
+    lifecycle.push('retain');
+    retained = context;
+    return true;
+  } : undefined);
+  if (retained) {
+    controller.abort();
+    assert.equal(destroyed,false);
+    assert.equal(retained.listFrame(),frame);
+    await retained.dispose();
+  }
+  return { sessions, events, pauses, reads, inspections, destroyed, extras, visits, lifecycle };
 }
+
+for (const change of ['bound-ready','bound-slow']) {
+  test('enrolment releases the source channel before retaining the same page / ' + change,async () => {
+    const r = await read(change);
+    assert.deepEqual(r.sessions,[{}]);
+    assert.deepEqual(r.events,[]);
+    assert.equal(r.inspections,2);
+    assert.equal(r.reads,2);
+    assert.equal(r.extras,change === 'bound-slow' ? 8 : 0);
+    assert.deepEqual(r.lifecycle,['bind','disconnect','drain','direct',
+      ...[defaultProfile.homepage,SELF_SERVICE_URL].map(u=>'verify '+new URL(u).origin+'/'),'retain','drain','clear']);
+  });
+}
+
+for (const [change,reason] of Object.entries({
+  wrong:'route-mismatch',changed:'route-mismatch',stuck:'route-bind',drain:'route-bind',failed:'route-bind',abort:'cancelled',
+})) test('no retained view on a source channel failure / ' + change,async () => {
+  const r = await read('bound-'+change);
+  assert.equal(r.sessions,null);
+  assert.deepEqual(r.events,[reason]);
+  assert.ok(!r.lifecycle.includes('retain') && !r.lifecycle.includes('leak'));
+  assert.equal(r.reads,['wrong','failed'].includes(change) ? 0 : 2);
+  if (change==='wrong') assert.equal(r.lifecycle.length,0);
+});
 
 test('ready pages advance early, missing controls get one more check and ambiguous controls never open', async () => {
   const fast = await read('ready');

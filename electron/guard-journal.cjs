@@ -13,8 +13,10 @@ const failures = new Set([
   'preflight-failed', 'verify-route', 'verify-read-timeout',
   'verify-expired', 'verify-peers', 'verify-identity', 'verify-incomplete',
   'release-blocked', 'release-uncertain',
-  'preflight-route', 'preflight-route-mismatch', 'preflight-loading', 'preflight-read-timeout',
+  'preflight-route', 'preflight-route-mismatch', 'preflight-route-bind', 'preflight-loading', 'preflight-read-timeout',
   'preflight-expired', 'preflight-identity', 'preflight-peers', 'preflight-incomplete', 'preflight-cancelled',
+  'device-route-timeout', 'device-route-busy', 'device-route-stale', 'device-route-missing',
+  'device-route-mismatch', 'device-route-bind', 'device-read-failed',
 ]);
 const codes = new Set([
   ...failures, 'wire-up', 'wire-down', 'wifi-connected', 'address-ready',
@@ -24,6 +26,7 @@ const codes = new Set([
   'wifi-identifying', 'wifi-unconfirmed', 'wifi-rechecking', 'wifi-rebound', 'dorm-profile-ready',
   'handoff-suspended', 'handoff-resumed', 'handoff-scheduled', 'handoff-tick',
   'preflight-retry', 'verify-start', 'verify-confirming',
+  'device-route-virtual', 'device-list-ready',
 ]);
 
 function valid(code, medium, count) {

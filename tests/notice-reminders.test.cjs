@@ -42,10 +42,9 @@ function fixture(t) {
   } };
 }
 
-test('new school and developer batches deliver independently before foreground dialogs, click prioritizes origin', t => {
+test('background school and developer batches notify independently, click prioritizes origin', t => {
   const f = fixture(t);
   const c = f.make();
-  c.setForeground(true);
   c.update('school', [campus(1),campus(2),campus(3)]);
   const a = news(), b = news();
   c.update('developer', [a,b]);
@@ -54,6 +53,8 @@ test('new school and developer batches deliver independently before foreground d
   assert.deepEqual(f.sent.map(s=>s.batch.titles.length),[3,2]);
   assert.deepEqual(JSON.parse(fs.readFileSync(c.file)).notified,[]);
   for (const sent of f.sent) sent.done(true);
+  assert.equal(c.snapshot().pending,null);
+  c.setForeground(true);
   assert.equal(c.snapshot().pending.source,'school');
   f.sent[1].click();
   assert.equal(c.snapshot().pending.source,'developer');
@@ -65,6 +66,74 @@ test('new school and developer batches deliver independently before foreground d
   assert.equal(f.sent[1].closed,true);
   assert.equal(c.snapshot().pending.source,'school');
   assert.equal(f.sent.length,2);
+});
+
+test('foreground notices only use the reader, even after blur, scope changes and restart', t => {
+  const f = fixture(t), c = f.make();
+  const a = news(), b = news();
+  c.setForeground(true);
+  c.update('developer',[a,b]);
+  c.update('school',[campus(1)]);
+  assert.deepEqual(c.snapshot().pending.keys,[a.id+':1',b.id+':1']);
+  assert.equal(c.snapshot().unreadCount,3);
+  assert.equal(f.sent.length,0);
+  c.setForeground(false);
+  c.update('developer',[]);
+  c.update('developer',[a,b]);
+  c.dispose();
+  const restored = f.make();
+  restored.update('school',[campus(1)]);
+  restored.update('developer',[a,b]);
+  assert.equal(f.sent.length,0);
+  restored.setForeground(true);
+  assert.equal(restored.snapshot().pending.source,'school');
+  restored.update('school',[]);
+  assert.deepEqual(restored.snapshot().pending.keys,[a.id+':1',b.id+':1']);
+});
+
+test('main-process polling discovers a tray update before restore and reports the next focused edit in-app only', async t => {
+  const f = fixture(t), c = f.make();
+  let now = Date.now();
+  const timers = new Map();
+  const item = news();
+  let items = [item];
+  const service = new Announcements({
+    directory:f.directory, now:()=>now, random:()=>0.5, preference:()=>'system',
+    schedule:(callback,delay)=>{ timers.set(callback,delay); return callback; }, cancel:key=>timers.delete(key),
+    fetchNotices:async()=>items,
+    onChange:(_,list)=>{ if (list) c.update('developer',list,notice=>!service.knownUpdate(notice)); },
+  });
+  t.after(()=>service.dispose());
+  const poll = async delay => {
+    assert.equal(timers.get(service.timer),delay);
+    now += delay;
+    service.timer();
+    await service.request;
+  };
+  service.start();
+  await poll(500);
+  assert.deepEqual(c.snapshot(),{ unreadCount:0, pending:null });
+  items = [{ ...item, revision:2 }];
+  await poll(10_000);
+  assert.equal(f.sent.length,1);
+  assert.equal(f.activated(),0);
+  assert.deepEqual(c.snapshot(),{ unreadCount:1, pending:null });
+  f.sent[0].done(true);
+  await poll(10_000);
+  c.setForeground(true);
+  service.setWindowState(true,true);
+  assert.deepEqual(c.snapshot().pending.keys,[item.id+':2']);
+  items = [{ ...item, revision:3 }];
+  await poll(10_000);
+  assert.equal(f.sent[0].closed,true);
+  assert.deepEqual(c.snapshot().pending.keys,[item.id+':3']);
+  c.setForeground(false);
+  service.setWindowState(true,false);
+  await poll(10_000);
+  assert.equal(f.sent.length,1);
+  items = [];
+  await poll(10_000);
+  assert.deepEqual(c.snapshot(),{ unreadCount:0, pending:null });
 });
 
 test('an unfocused window stays in the background until click, stale or duplicate activations are ignored', t => {
@@ -107,9 +176,9 @@ test('blur keeps a school reader, but withdrawing its first item waits for focus
 test('developer revision replacement retracts the background reader and does not create a new one until focus', t => {
   const f = fixture(t), c = f.make();
   const item = news();
-  c.setForeground(true);
   c.update('developer',[item]);
   f.sent[0].done(true);
+  c.setForeground(true);
   const reading = c.snapshot().pending;
   c.setForeground(false);
   assert.deepEqual(c.snapshot().pending,reading);
@@ -129,10 +198,10 @@ test('developer revision replacement retracts the background reader and does not
 
 test('late delivery cannot replace a reader across blur, but an explicit Windows click can', t => {
   const f = fixture(t), c = f.make();
-  c.setForeground(true);
   c.update('school',[campus(1)]);
   c.update('developer',[news()]);
   f.sent[1].done(true);
+  c.setForeground(true);
   const reading = c.snapshot().pending;
   assert.equal(reading.source,'developer');
   c.setForeground(false);
@@ -154,9 +223,9 @@ test('late delivery cannot replace a reader across blur, but an explicit Windows
 test('snooze survives in-session updates, focus restores unconfirmed items without a second Windows banner', t => {
   const f = fixture(t), c = f.make();
   const list = [campus(1),campus(2)];
-  c.setForeground(true);
   c.update('school',list);
   f.sent[0].done(true);
+  c.setForeground(true);
   c.defer(c.snapshot().pending.token);
   c.update('school',list.slice(1));
   f.set(false);
@@ -183,23 +252,28 @@ test('disabled Windows notifications still display in-app, with no backlog on re
   next.update('developer',[n]);
   assert.equal(next.snapshot().unreadCount,1);
   assert.equal(f.sent.length,0);
+  next.setForeground(false);
   next.update('developer',[{...n,revision:2}]);
   assert.equal(f.sent.length,1);
 });
 
 test('a failed, unsupported or throwing Windows notification does not swallow a dialog or mark as delivered', t => {
   const f = fixture(t), c = f.make();
-  c.setForeground(true);
   c.update('school',[campus(1)]);
   f.sent[0].done(false);
   c.update('school',[campus(1)]);
+  c.setForeground(true);
   assert.ok(c.snapshot().pending);
   assert.equal(f.sent.length,1);
+  c.setForeground(false);
   c.notify = null;
   c.update('school',[campus(2)]);
+  c.setForeground(true);
   assert.ok(c.snapshot().pending);
+  c.setForeground(false);
   c.notify = () => { throw new Error('Unavailable'); };
   c.update('school',[campus(3)]);
+  c.setForeground(true);
   assert.ok(c.snapshot().pending);
   assert.deepEqual(JSON.parse(fs.readFileSync(c.file)).notified,[]);
 });
@@ -230,10 +304,12 @@ test('upgrade adopts legacy unread history silently and reacts to new fingerprin
   c.update('developer',[d],true);
   assert.equal(f.sent.length,0);
   assert.equal(c.snapshot().pending,null);
+  c.setForeground(false);
   c.update('school',[campus(1),campus(2)]);
   c.update('developer',[{...d,revision:2}],true);
   assert.equal(f.sent.length,2);
   f.sent[0].done(true);
+  c.setForeground(true);
   assert.deepEqual(c.snapshot().pending.keys,[campus(2).fingerprint]);
   assert.equal(c.snapshot().unreadCount,3);
 });
@@ -295,9 +371,11 @@ test('first sync archives current campus announcements before Windows identifies
   items[0] = { ...wired, revision:2 };
   await d.refresh();
   assert.equal(f.sent.length,0);
+  c.setForeground(false);
   d.setScope({ settings, network:{ wireConnected:true } });
   assert.equal(f.sent.length,1);
   f.sent[0].done(true);
+  c.setForeground(true);
   assert.deepEqual(c.snapshot().pending.keys,[wired.id+':2']);
   d.acknowledge(wired.id,2);
   await d.refresh();
@@ -370,10 +448,10 @@ test('a demonstrable revision during upgrade is delivered while unknown historic
     onChange:(_,list)=>{ if(list)c.update('developer',list,item=>!d.knownUpdate(item)); },
   });
   t.after(()=>d.dispose());
-  c.setForeground(true);
   await d.refresh();
   assert.equal(f.sent.length,1);
   f.sent[0].done(true);
+  c.setForeground(true);
   assert.deepEqual(c.snapshot().pending.keys,[first.id+':2']);
   assert.equal(c.snapshot().unreadCount,2);
 });

@@ -58,8 +58,10 @@ async function check(scale) {
     await access.locator('.wifi-panel:popover-open').waitFor();
     assert.equal(await access.locator('.wifi-option').count(), 2);
     const joinWifi = access.getByRole('switch', { name:'主动连接校园 Wi-Fi' });
+    assert.ok(await joinWifi.isChecked());
+    assert.ok(await access.getByRole('switch', { name:'智能切网接续' }).isChecked());
     await joinWifi.click();
-    await access.locator('.wifi-option [aria-checked=true]').waitFor();
+    await access.locator('.wifi-option [aria-checked=false]').waitFor();
     await access.locator('select').selectOption('free');
     await page.keyboard.press('Escape');
     await access.locator('.wifi-panel').waitFor({ state:'hidden' });

@@ -24,6 +24,9 @@ test('offline release notes are ordered, unique and only cover the upgraded inte
   assert.deepEqual(versions, [...new Set(versions)].sort((a, b) => b.localeCompare(a, 'en', { numeric: true })));
   assert.deepEqual(upgradeEntries('1.2.0', '1.2.1').map(entry => entry.version), ['1.2.1']);
   assert.deepEqual(upgradeEntries('1.1.1', '1.2.1').map(entry => entry.version), ['1.2.1', '1.2.0']);
+  assert.deepEqual(upgradeEntries('1.2.9', '1.3.4').map(entry => entry.version),
+    ['1.3.4', '1.3.3', '1.3.2', '1.3.1', '1.3.0', '1.2.10']);
+  assert.deepEqual(upgradeEntries('1.3.3', '1.3.4').map(entry => entry.version), ['1.3.4']);
   assert.deepEqual(upgradeEntries('1.2.1', '1.2.1'), []);
   assert.deepEqual(upgradeEntries('1.2.1', '1.0.0'), []);
 });

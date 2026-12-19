@@ -46,6 +46,7 @@ function readNetworkPreferences(value, profileExists) {
   const ids = new Set();
   return {
     mode: modes.includes(value.mode) ? value.mode : 'auto',
+    ...(value.wirelessDefaults130 === true ? { wirelessDefaults130: true } : {}),
     wifiBehavior: wifiBehaviors.includes(value.wifiBehavior) ? value.wifiBehavior : 'authenticate',
     ...(value.studentWifiBehavior === undefined ? {} : {
       studentWifiBehavior: wifiBehaviors.includes(value.studentWifiBehavior) ? value.studentWifiBehavior : 'authenticate',

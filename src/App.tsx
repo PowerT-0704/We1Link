@@ -24,6 +24,7 @@ import { firstRelease, journalEntries, upgradeEntries } from './journal';
 import './upgrade-notice.css';
 import { author, build } from '../package.json';
 import { Dinosaur, useDinosaur } from './Dinosaur';
+import { SignalArtwork } from './SignalArtwork';
 import { RiverArtwork } from './RiverArtwork';
 import { AppearancePicker, PalettePicker, styles } from './AppearancePicker';
 
@@ -305,16 +306,6 @@ function FeedbackDialog({ open, foreground, onClose, onDraftChange }: { open: bo
   </Modal>;
 }
 
-function SignalArtwork({ connected }: { connected: boolean }) {
-  return <div className={`signal-art ${connected ? 'online' : ''}`} aria-hidden="true">
-    <div className="signal-orbit orbit-one" /><div className="signal-orbit orbit-two" /><div className="signal-orbit orbit-three" />
-    <div className="signal-core"><Wifi size={52} strokeWidth={1.7} /></div>
-    <div className="signal-bubble bubble-one"><Monitor size={19} /></div>
-    <div className="signal-bubble bubble-two"><ShieldCheck size={19} /></div>
-    <span className="orbit-dot dot-one" /><span className="orbit-dot dot-two" />
-  </div>;
-}
-
 function LogRow({ entry, onInspect }: { entry: LogEntry; onInspect: (entry: LogEntry) => void }) {
   return <div className="log-row"><span className={`log-dot ${entry.level}`} /><time>{timeLabel(entry.time)}</time><span className="log-message">{entry.message}</span><span className="log-actions"><span className={`log-level ${entry.level}`}>{levelLabels[entry.level]}</span>{(entry.details || entry.level === 'error') && <button type="button" className="text-button log-response-button" onClick={() => onInspect(entry)}>{entry.details ? '查看响应' : '查看详情'}<ChevronRight size={12} /></button>}</span></div>;
 }
@@ -436,7 +427,7 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
     if (snapshot) { setReconnectInterval(String(snapshot.settings.reconnectIntervalSeconds)); setIntervalError(''); }
   }, [snapshot?.settings.reconnectIntervalSeconds]);
   useColors(snapshot);
-  const dinosaur = useDinosaur(snapshot, tab === 'overview', welcomed);
+  const dinosaur = useDinosaur(snapshot, tab === 'overview', welcomed, onlineForeground);
   useEffect(() => {
     if (snapshot) setUsername(snapshot.settings.username);
   }, [snapshot?.settings.username]);
@@ -960,22 +951,34 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
     {handoffActions || recheckButton}
   </section>;
 
-  const mascot = (scene = dinosaur.scene, preview = false) => <Dinosaur scene={scene} mode={prefs.characterMode} motion={dinosaur.motion} preview={preview}/>;
-  const signal = <><SignalArtwork connected={connected}/>{prefs.characterMode !== 'off' && <div className="mascot-spot">{mascot()}</div>}</>;
+  const arrival = dinosaur.effects !== 'off' && (dinosaur.signalScene === 'success' || dinosaur.signalScene === 'restored')
+    ? dinosaur.signalScene : undefined;
+  const mascot = (scene = dinosaur.scene, preview = false) => <Dinosaur scene={scene} mode={prefs.characterMode} motion={dinosaur.motion} effects={dinosaur.effects} preview={preview}/>;
+  const signal = <><SignalArtwork connected={connected} arrival={arrival} effects={dinosaur.effects}/>
+    {prefs.characterMode !== 'off' && <div className="mascot-spot">{mascot()}</div>}</>;
   const settingsAppearanceCard = <section className="card settings-card" aria-labelledby="appearance-title">
     <div className="card-heading"><div className="section-title"><span className="icon-tile"><Palette size={20} /></span><div><h2 id="appearance-title">界面外观</h2><p>选择适合自己的校园网络空间</p></div></div><span className={`badge ${liquidGlass ? 'subtle' : 'neutral'}`}>{styles[appearance]}</span></div>
     <AppearancePicker value={appearance} disabled={busy} prefs={prefs} onChange={value => void changeAppearance(value)} />
     {liquidGlass && <p className="glass-description">{glassHint}</p>}
     {!liquidGlass && <div className="settings-row"><div><strong>明暗配色</strong><p>为{styles[appearance]}单独记住配色</p></div><select className="settings-select" aria-label="明暗配色" disabled={busy} value={prefs[palette]} onChange={e => void prefer({ [palette]: e.target.value as Preferences["theme"] })}><option value="light">浅色</option><option value="dark">深色</option><option value="system">跟随系统</option></select></div>}
     {(appearance === 'neumorphic' || appearance === 'gradient') && <PalettePicker appearance={appearance} prefs={prefs} disabled={busy} onChange={patch => void prefer(patch)} />}
-    <div className="settings-row"><div><strong>角色表现</strong><p>{prefs.characterMode === "expressive" ? "试试把鼠标移到小恐龙身上，点它打个招呼" : prefs.characterMode === "simple" ? "关键状态动作和偶尔眨眼" : prefs.characterMode === "static" ? "保留角色，使用静态姿态" : "保留品牌图标和 Wi-Fi 轨道"}</p></div>
+    <div className="settings-row"><div><strong>角色表现</strong><p>{prefs.characterMode === "expressive" ? "试试点小恐龙的头、肚子和尾巴，看看它怎么回应" : prefs.characterMode === "simple" ? "关键状态动作和偶尔眨眼" : prefs.characterMode === "static" ? "保留角色，使用静态姿态" : "保留品牌图标和 Wi-Fi 轨道"}</p></div>
       <div className="mascot-option">{mascot("online", true)}<select className="settings-select" aria-label="角色表现" value={prefs.characterMode} onChange={e => void prefer({ characterMode: e.target.value as Preferences["characterMode"] })}>
         <option value="expressive">生动</option><option value="simple">简约</option><option value="static">静态</option><option value="off">关闭</option>
       </select></div>
     </div>
+    <div className="settings-row"><div><strong>交互动效</strong>
+      <p>{prefs.reducedMotion ? '减少动态效果已开启，保留所选档位' : prefs.interactionEffects === 'off'
+        ? '关闭粒子和增强交互，角色表现单独设置' : prefs.interactionEffects === 'enhanced'
+          ? '切页、按钮和弹窗随主题变化。连接成功时圆点绽开，断线恢复时信号逐级点亮' : '连接成功时绽开少量圆点，断线恢复时逐级点亮信号'}</p></div>
+      <select className="settings-select" aria-label="交互动效" value={prefs.interactionEffects}
+        onChange={e => void prefer({ interactionEffects: e.target.value as Preferences['interactionEffects'] })}>
+        <option value="off">关闭</option><option value="light">轻量</option><option value="enhanced">增强</option>
+      </select>
+    </div>
     <div className="settings-row"><div><strong>减少动态效果</strong><p>关闭页面切换、流光与装饰动画</p></div><Toggle label="减少动态效果" checked={prefs.reducedMotion} onChange={reducedMotion => void prefer({ reducedMotion })}/></div>
   </section>;
-  return <div className={`app-shell${switchFx ? ` ${switchFx}` : ''}`} data-acrylic={snapshot.app.windowGlass || undefined} data-character={prefs.characterMode}>
+  return <div className={`app-shell${switchFx ? ` ${switchFx}` : ''}`} data-acrylic={snapshot.app.windowGlass || undefined} data-character={prefs.characterMode} data-motion={prefs.interactionEffects}>
     <Sidebar tab={selectedTab} liquid={liquidGlass} acrylic={snapshot.app.windowGlass} unread={unreadCount} version={snapshot.app.version}
       onSelect={setTab} onHelp={openHelp} />
 
@@ -1006,7 +1009,7 @@ export default function App({ welcomed = false }: { welcomed?: boolean }) {
         </div>
         {tab === 'overview' && <>
           {appearance !== 'gradient' && onlineSettings?.configured && <p className="presence-summary" role="status" title="合计参与统计的新旧版微连，同一安装只计一次"><Radio size={15} />{presenceSummary}</p>}
-          <section className={`connection-banner ${connected ? 'connected' : ''}`} aria-label="网络状态" data-phase={recovery || state}>
+          <section className={`connection-banner ${connected ? 'connected' : ''}`} aria-label="网络状态" data-phase={dinosaur.signalScene === 'recovering' ? 'reconnecting' : recovery || state} data-effects={dinosaur.effects} data-arrival={arrival}>
             {appearance === 'gradient' && <RiverArtwork/>}
             <div className="banner-content">
               <div className="banner-statuses">

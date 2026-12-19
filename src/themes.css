@@ -54,7 +54,6 @@
   .network-mode-picker input:focus-visible+span { outline-color:var(--accent); }
   .guard-status.paused p,.guard-status.paused svg { color:var(--warn); }
   .saved-account-face { background:var(--tint); color:var(--ink); border-color:var(--border); box-shadow:var(--panel-shadow); }
-  .saved-account-card { --saved-highlight:color-mix(in srgb,var(--accent) 15%,transparent); }
   .toggle:not(.on) { background:color-mix(in srgb,var(--sub) 29%,var(--surface)); }
   .toggle.on,.button.primary,.button.primary:hover { background:var(--action); color:#fff; border-color:transparent; }
   .button.primary:hover { filter:brightness(1.06); }

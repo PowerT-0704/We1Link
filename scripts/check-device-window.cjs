@@ -6,7 +6,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const output = path.resolve(__dirname, '../artifacts/v1.2.9-r1/ui');
+const checkMedia = process.argv.includes('--v134');
+const output = path.resolve(__dirname,checkMedia ? '../artifacts/v1.3.4/ui' : '../artifacts/v1.2.9-r1/ui');
 
 if (process.versions.electron) {
   const { app, BrowserWindow, session } = require('electron');
@@ -31,7 +32,7 @@ function fixture() {
       reconnectIntervalSeconds:3, appearance:'neumorphic', accountVisibility:'masked', parameters:{} },
     portalSessionId:12, sessionUsername:username, hasPassword:true, credentialStatus:{ storage:'encrypted',available:true,message:'',needsRetry:false },
     profiles:[{ id:profileId, name:'成都理工大学（宜宾校区）', version:'1.0.0', builtin:true, protocol:'ruijie' }],
-    app:{ version:'1.2.9', platform:'win32', packaged:false, firstRun:false, needsOnboarding:false, secureStorage:false, presenceConsent:'withdrawn' },
+    app:{ version:'1.3.4', platform:'win32', packaged:false, firstRun:false, needsOnboarding:false, secureStorage:false, presenceConsent:'withdrawn' },
     connection:{ status:'connected', monitoring:true, message:'当前设备已通过校园网认证', ip:'192.0.2.10' }, recovery:'idle', logs:[],
     network:{ trusted:true, state:'remembered', mode:'auto', wifiPreference:'prefer-dorm', wifiBehavior:'join', smartHandoff:true,
       activeMedium:'wired', label:'宿舍有线', access:'dorm-wired', records:[], wifi:{phase:'idle', target:'', reason:''} },
@@ -53,6 +54,8 @@ function fixture() {
       test.reads++;
       if (test.mode === 'error') throw new Error('管理授权已失效，请打开认证页。');
       let rows = devices.slice(0,3);
+      if (test.mode === 'local-media') rows = [{...devices[0],localMedium:'wired'},
+        {...devices[1],local:true,localMedium:'wireless'},devices[2]];
       if (test.mode === 'cancelled' || test.mode === 'single-delayed') rows = [devices[0], devices[2]];
       if (test.mode === 'pending') rows = devices;
       if (test.mode === 'locked') rows = [devices[0],{...devices[2], locked:true}, devices[3]];
@@ -125,6 +128,7 @@ async function run() {
     await open();
     assert.equal(await page.evaluate(() => window.deviceTest.reads), 1);
     assert.equal(await rows.count(), 3);
+    if (checkMedia) assert.deepEqual(await dialog.locator('.devices-tag').allTextContents(),['本机']);
     assert.ok(await rows.first().isDisabled() && await all.isEnabled());
     assert.equal(await dialog.locator('input:checked').count(), 0);
     await rows.nth(1).check();
@@ -253,6 +257,7 @@ async function run() {
       await page.waitForFunction(value => window.deviceTest.cancelled > value, before);
     }
     console.log('PASS account and session changes clear the dialog and stop management.');
+    if (checkMedia) await mode('local-media');
     for (const appearance of ['neumorphic','gradient','glass','liquid']) {
       for (const width of [1080,720]) {
         await app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0].setSize(w,w === 720 ? 520 : 720), width);
@@ -263,6 +268,19 @@ async function run() {
         },appearance);
         await open();
         await all.check();
+        if (checkMedia) {
+          const tags = dialog.locator('.devices-tag');
+          assert.deepEqual(await tags.allTextContents(),['本机有线','本机 Wi-Fi']);
+          assert.deepEqual(await rows.evaluateAll(items=>items.map(i=>[i.disabled,i.checked])),
+            [[true,false],[true,false],[false,true]]);
+          assert.ok(await tags.evaluateAll(items=>items.every(tag=>{
+            const rect=tag.getBoundingClientRect();
+            const row=tag.closest('li').getBoundingClientRect();
+            const time=tag.previousElementSibling.getBoundingClientRect();
+            return rect.right<=row.right && rect.left>=time.right && rect.height<36 &&
+              tag.scrollWidth<=tag.clientWidth+1;
+          })),appearance + '-' + width + ' local labels');
+        }
         await page.waitForTimeout(130);
         const good = await dialog.evaluate(element => {
           const r = element.getBoundingClientRect();

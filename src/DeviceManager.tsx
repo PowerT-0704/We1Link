@@ -168,7 +168,7 @@ export function DeviceManager({ sessionId, profileId, onClose, onChanged }: {
     : busy ? '正在逐台处理并刷新名单核实结果。取消后续操作无法撤回已提交的请求。'
     : step === 'results' ? '已完成本次处理，请刷新查看最新在线设备。'
     : !managing ? '当前仅供查看。暂时无法核实设备归属或管理权限。'
-    : !others.length ? devices.some(device => device.locked) ? '已提交的设备已锁定，请稍后刷新核实。' : '只有本机在线，本机连接已保护。'
+    : !others.length ? devices.some(device => device.locked) ? '已提交的设备已锁定，请稍后刷新核实。' : '名单中的本机连接均已保护。'
     : previous ? '已刷新名单。如需继续，请重新选择设备。'
     : '本机连接已保护。可多选其他设备，确认后将逐台下线。';
 
@@ -205,14 +205,15 @@ export function DeviceManager({ sessionId, profileId, onClose, onChanged }: {
             const checked = selected.includes(device.key);
             const result = results.find(item => item.key === device.key);
             const locked = device.local || device.locked || !editable || (!batch && !checked && selected.length > 0);
+            const localLabel = device.localMedium === 'wired' ? '本机有线' : device.localMedium === 'wireless' ? '本机 Wi-Fi' : '本机';
             return <li key={device.key} data-selected={!summary && checked}>
               <label>
                 {!summary && <input type="checkbox" disabled={locked} checked={checked}
-                  aria-label={device.local ? '本机已保护 ' + device.ip : device.locked ? '已提交待核实 ' + device.ip : '选择设备 ' + device.ip}
+                  aria-label={device.local ? localLabel + '已保护 ' + device.ip : device.locked ? '已提交待核实 ' + device.ip : '选择设备 ' + device.ip}
                   onChange={event => setSelected(event.target.checked ? [...selected, device.key] : selected.filter(key => key !== device.key))}/>}
                 <span className="devices-id"><strong>{device.ip}</strong><span>MAC　{device.mac}</span></span>
                 <span className="devices-time">上线时间<time>{device.startedAt}</time></span>
-                {device.local && <span className="devices-tag"><LockKeyhole size={12}/>本机</span>}
+                {device.local && <span className="devices-tag"><LockKeyhole size={12}/>{localLabel}</span>}
                 {!device.local && device.locked && <span className="devices-tag" data-result="pending"><LockKeyhole size={12}/>待核实</span>}
                 {(busy || step === 'results') && <span className="devices-tag" data-result={result?.status}>
                   {result ? labels[result.status] : busy ? '等待处理' : '请核实'}

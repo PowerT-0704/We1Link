@@ -168,7 +168,7 @@ function Welcome({ initial, onDone }: { initial: Snapshot; onDone: () => void })
             <span id="welcome-mode">{freeOnly ? '免费校园网 · CDUTYB-WEB' : '校园网接入模式'}</span>
             {freeOnly ? <p>纯学号只使用免费网。默认尝试连接免密 Wi-Fi，可在「无线选项」关闭。连上后用学号和校园网密码认证。</p> : <>
               <NetworkModePicker labelledBy="welcome-mode" segmented={appearance === 'gradient'} value={mode} disabled={busy} onChange={setMode}/>
-              {mode === 'wireless' && <p>将开启主动连接校园 Wi-Fi，之后可在「无线选项」关闭。</p>}
+              {mode !== 'wired' && <p>默认开启主动连接校园 Wi-Fi 和智能切网接续，可在「无线选项」分别关闭。</p>}
             </>}
             <div className="welcome-interval">
               <label htmlFor="welcome-interval">断连检测间隔（秒）<small>{guardInterval.min}–{guardInterval.max} 秒</small></label>

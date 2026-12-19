@@ -47,6 +47,15 @@ async function waitFor(condition) {
   }
 }
 
+test('manual device checks retain only route categories and the final outcome', async t => {
+  const f = fixture(t), journal = f.open();
+  const codes = ['device-route-virtual','device-route-timeout','device-read-failed','device-list-ready'];
+  for (const code of codes) assert.equal(journal.record(code,'wired'),true);
+  assert.equal(journal.record('device-route-192.0.2.8','wired'),false);
+  await journal.close();
+  assert.deepEqual(f.read(),codes.map(code => row(start,code)));
+});
+
 test('idle monitoring creates no log and untrusted input never reaches disk', async t => {
   const f = fixture(t), journal = f.open();
   assert.deepEqual(journal.status(), { enabled: true, available: true });

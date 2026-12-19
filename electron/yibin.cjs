@@ -157,11 +157,15 @@ class YibinNetwork extends CampusNetwork {
 class YibinService extends CampusService {
   constructor(options) {
     super(options);
-    // Older versions shared one switch. Preserve it for existing student
-    // accounts, including saved alternatives, without writing during startup.
-    const existingStudent = studentOnly(this.settings.username) || this.savedAccounts.some(account =>
-      account.profileId === defaultProfile.id && studentOnly(account.username));
-    this.networkPreferences.studentWifiBehavior ??= existingStudent ? this.networkPreferences.wifiBehavior : 'join';
+    // Apply the 1.3 defaults once, including previous opt-outs. The next normal
+    // save commits the marker and both account types' choices atomically.
+    const prefs = this.networkPreferences;
+    if (!prefs.wirelessDefaults130) {
+      prefs.wifiBehavior = 'join';
+      prefs.studentWifiBehavior = 'join';
+      prefs.smartHandoff = true;
+      prefs.wirelessDefaults130 = true;
+    } else prefs.studentWifiBehavior ??= 'join';
     this.confirmDorm = options.confirmDorm;
     if (this.network) this.network.policy = () => ({
       freeOnly: studentOnly(this.currentAccount().username), preference: this.networkPreferences.wifiPreference,
@@ -686,12 +690,12 @@ class YibinService extends CampusService {
       if (entry) {
         if (this.deviceHandoff) proof.display = 'checking';
         const inspect = async () => {
-          // The status page can be incomplete immediately after a new login.
-          // Join any foreground read and allow one delayed read, never a poll.
+          // A fresh overview can omit its device card on renewal as well as
+          // at login. Allow one delayed read per cycle, never on short retries.
           await this.getPortalOverview(entry.id, Boolean(this.deviceHandoff));
-          if (!renewal && this.deviceHandoff && valid() && !proof.inspected && this.currentPortalOverview() === entry) {
+          if (!retry && this.deviceHandoff && valid() && !proof.inspected && this.currentPortalOverview() === entry) {
             await this.networkWait(1600);
-            if (valid() && !proof.inspected && this.currentPortalOverview() === entry) {
+            if (valid() && !this.savingPower() && !proof.inspected && this.currentPortalOverview() === entry) {
               await this.getPortalOverview(entry.id, true);
             }
           }

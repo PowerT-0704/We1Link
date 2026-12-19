@@ -29,6 +29,68 @@ function fixture(t, rows = '', cable = '0') {
   return { observer, child, commands, send, reply };
 }
 
+test('local type evidence covers every protected address, including disconnected and shared adapters', async t => {
+  const { observer, commands, send } = fixture(t);
+  const macs = ['020000000001', '02000000000A', '02000000000B', '02000000000C'];
+  const answer = [macs.join(','), 'wired,wireless,wireless,both'];
+  assert.deepEqual(commands, []);
+  let changes = 0;
+  observer.on('change', () => changes++);
+  const inventory = observer.localInterfaces();
+  const legacy = observer.localMacs();
+  assert.deepEqual(commands, [['M', '1'], ['M', '2']]);
+  send('M', '2', ...answer);
+  send('R', '1', wire);
+  send('M', '1', ...answer);
+  const rows = await inventory;
+  assert.deepEqual(rows, [
+    { mac:'020000000001', type:'wired' },
+    { mac:'02000000000a', type:'wireless' },
+    { mac:'02000000000b', type:'wireless' },
+    { mac:'02000000000c', type:'wired' },
+    { mac:'02000000000c', type:'wireless' },
+  ]);
+  assert.deepEqual([...new Set(rows.map(row => row.mac))], await legacy);
+  assert.equal(changes, 0);
+  assert.deepEqual(observer.rows, []);
+  assert.equal(JSON.stringify(observer).includes('02000000000'), false);
+});
+
+test('old and malformed inventory replies never supply partial or guessed type evidence', async t => {
+  const { observer, commands, send, child } = fixture(t, wire, '1');
+  const mac = '020000000001';
+  for (const fields of [[mac], [mac,''], [mac,'wifi'], [mac,'wired','unexpected'],
+    [mac + ',020000000002','wired'], [mac,'wired,wireless'], [mac + ',invalid','wired,wireless'],
+    [Array(257).fill(mac).join(','), Array(257).fill('wired').join(',')]]) {
+    const inventory = observer.localInterfaces();
+    send(...commands.at(-1), ...fields);
+    assert.equal(await inventory, null);
+  }
+  const legacy = observer.localMacs();
+  send(...commands.at(-1), mac);
+  assert.deepEqual(await legacy, [mac]);
+  const interrupted = observer.localInterfaces();
+  child.emit('exit', 1);
+  send(...commands.at(-1), mac, 'wired');
+  assert.equal(await interrupted, null);
+  assert.equal(await observer.localInterfaces(), null);
+});
+
+test('only a typed native failure can identify a virtual default and legacy callers still fail closed', async t => {
+  const { observer, reply } = fixture(t,wire,'1');
+  const direct = observer.route('192.0.2.1');
+  reply('','virtual');
+  assert.equal(await direct,null);
+  for (const reason of ['virtual','mismatch','unknown']) {
+    const pending = observer.routeDetail('192.0.2.1');
+    reply('',reason);
+    assert.deepEqual(await pending,{ row:null, reason:reason === 'unknown' ? 'missing' : reason });
+  }
+  const malformed = observer.routeDetail('192.0.2.1');
+  reply('invalid','virtual');
+  assert.equal((await malformed).reason,'missing');
+});
+
 test('wireless label is the exact connected SSID on this adapter, never an NLM alias', t => {
   const { observer, send, commands } = fixture(t, wifi('WIFI-STU 2', 'WIFI-STU', '1'));
   assert.deepEqual(observer.rows, [{ networkId: id, index: 4, type: 'wireless', label: 'WIFI-STU',

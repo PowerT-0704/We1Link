@@ -6,6 +6,7 @@ const { defaultProfile } = require('./profiles.cjs');
 const { isDeviceEntry, SELF_SERVICE_URL } = require('./device-view.cjs');
 const { inspectFrame } = require('./device-binding.cjs');
 const { uploadText } = require('./device-request.cjs');
+const { bindViewer, restoreDirect } = require('./device-channel.cjs');
 
 const portal = new URL(defaultProfile.homepage);
 const devices = new URL(SELF_SERVICE_URL);
@@ -83,32 +84,62 @@ function visitList() {
   return true;
 }
 
-// A native route lookup can time out during a switch. A known different
-// adapter or a revoked scope is never evidence of this transient condition.
-async function routeStatus(observer, scope, current) {
-  for (const host of [portal.hostname,devices.hostname]) {
-    if (!current()) return 'mismatch';
-    const route = await observer.route(host);
-    if (!current()) return 'mismatch';
-    if (route === null) return 'missing';
-    if (!route || route.index !== scope.adapter.index || route.type !== scope.adapter.type ||
-        route.networkId !== scope.adapter.networkId || route.addresses?.length !== 1 || route.addresses[0] !== scope.localAddress ||
-        (route.type === 'wireless' && route.ssid !== 'WIFI-STU')) return 'mismatch';
+function matchesRoute(route, scope) {
+  return route && route.index === scope.adapter.index && route.type === scope.adapter.type &&
+    route.networkId === scope.adapter.networkId && route.addresses?.length === 1 && route.addresses[0] === scope.localAddress &&
+    (route.type !== 'wireless' || route.ssid === 'WIFI-STU');
+}
+
+// Only a manual viewer or the read-only enrolment phase may request a
+// source-bound channel. A missing or different physical route never qualifies.
+async function checkRoutes(observer, scope, current, { viewer, preflight, bound, initial, retry, stage, report } = {}) {
+  const endpoints = [['portal',portal.hostname],['devices',devices.hostname]];
+  const detailed = viewer || preflight;
+  let virtual = false;
+  for (const pinned of [false,true]) {
+    if (pinned && !virtual && !bound) break;
+    if (pinned && (scope.adapter.addresses?.length !== 1 || scope.adapter.addresses[0] !== scope.localAddress ||
+        (scope.adapter.type === 'wireless' && !scope.adapter.savedProfile))) return 'mismatch';
+    for (const [entry,host] of endpoints) {
+      for (let attempt = 0; ; attempt++) {
+        if (!current()) return 'mismatch';
+        const start = Date.now();
+        const result = detailed && observer.routeDetail
+          ? await observer.routeDetail(host, pinned ? scope.adapter.index : undefined)
+          : { row:await observer.route(host), reason:'missing' };
+        if (!current()) return 'mismatch';
+        if (matchesRoute(result.row, scope) && (!pinned || result.row.type !== 'wireless' || result.row.savedProfile)) break;
+        const reason = result.row !== null ? 'mismatch' : result.reason;
+        report?.({ stage, entry, reason, ms:Date.now() - start, pinned });
+        if (reason === 'virtual' && !pinned && detailed && scope.pinned && (initial || bound)) {
+          virtual = true;
+          break;
+        }
+        if (reason === 'mismatch' || reason === 'stale' || reason === 'virtual') return 'mismatch';
+        if (!retry || attempt || !['missing','timeout','busy'].includes(reason)) return 'missing';
+        await wait(200);
+      }
+    }
   }
-  return 'ready';
+  return initial && virtual ? 'bind' : 'ready';
+}
+
+async function routeStatus(observer, scope, current) {
+  return checkRoutes(observer, scope, current);
 }
 
 async function sameRoute(observer, scope, current) {
   return await routeStatus(observer, scope, current) === 'ready';
 }
 
-// Sample the same navigation for at most one extra second. A completed GET
+// Sample the same navigation for one extra second (two during enrolment). A completed GET
 // can precede Chromium's document commit. No polling pass can start a GET.
 async function readyList(listFrame, state, live, delay, pending, previous) {
   state.readTimeout = false;
   const stamp = "Array.from(document.querySelectorAll('input[type=password]')).some(el => el.getClientRects().length)" +
     " ? false : document.readyState === 'complete' ? performance.timeOrigin : null";
-  for (let step = 0; step <= settleSteps; step++) {
+  const steps = state.enrolling ? settleSteps * 2 : settleSteps;
+  for (let step = 0; step <= steps; step++) {
     if (step) await delay(settleDelay);
     if (!live() || state.login) return null;
     if (pending()) continue;
@@ -121,7 +152,7 @@ async function readyList(listFrame, state, live, delay, pending, previous) {
     if (!Number.isFinite(time)) return null;
     if (previous === undefined || time > previous) return { frame, time };
     // A stale, completed document is never a retryable timeout.
-    if (time < previous || step === settleSteps) return null;
+    if (time < previous || step === steps) return null;
   }
   state.readTimeout = true;
   return null;
@@ -147,16 +178,26 @@ async function readDeviceList(options) {
 
 // The ordinary inspector closes after the second read. A retained view is
 // exclusive to its caller. A user view never borrows the handoff window.
-async function openDeviceList({ observer, scope, current, account, count, diagnostic, onFailure }, retain, viewer) {
+async function openDeviceList({ observer, scope, current, account, count, diagnostic, onFailure, onRoute, preflight }, retain, viewer) {
   const { BrowserWindow, session } = require('electron');
   const state = { reads:0, limit:1 };
+  const enrolling = preflight === true && typeof retain === 'function' && !viewer;
+  if (enrolling) state.enrolling = true;
   const windows = [];
   let listing, isolated, closed = false, timer, retained = false, sessions, failure;
   const pending = new Set();
   const fail = reason => { failure ??= reason; return null; };
   const live = () => !closed && !state.login && !failure && (retained || (!scope.signal.aborted && current() === true));
-  const routed = async () => {
-    const status = await routeStatus(observer, scope, live);
+  let disconnect, useBound = false;
+  const verify = async (stage, valid, retry = false) => checkRoutes(observer,scope,valid,{
+    viewer:Boolean(viewer), preflight:enrolling, bound:useBound, initial:stage === 'start', retry, stage, report:onRoute,
+  });
+  const routed = async stage => {
+    const status = await verify(stage,live,Boolean(viewer) || enrolling);
+    if (status === 'bind') {
+      useBound = true;
+      return true;
+    }
     return status === 'ready' || fail(status === 'missing' ? 'route' : 'route-mismatch');
   };
   const settled = (event, completed) => {
@@ -168,6 +209,7 @@ async function openDeviceList({ observer, scope, current, account, count, diagno
   function close() {
     if (closed) return;
     closed = true;
+    disconnect?.();
     for (const w of windows) if (!w.isDestroyed()) w.destroy();
   }
   async function dispose() {
@@ -203,7 +245,7 @@ async function openDeviceList({ observer, scope, current, account, count, diagno
   }
   async function load() {
     if (!live() || !scope.pinned || !['wired','wireless'].includes(scope.adapter.type) ||
-        (scope.adapter.type === 'wireless' && scope.adapter.ssid !== 'WIFI-STU') || !await routed()) return null;
+        (scope.adapter.type === 'wireless' && scope.adapter.ssid !== 'WIFI-STU') || !await routed('start')) return null;
     isolated = session.fromPartition('device-read-' + randomUUID(), { cache:false });
     isolated.setPermissionCheckHandler(() => false);
     isolated.setPermissionRequestHandler((_wc,_p,response) => response(false));
@@ -223,7 +265,13 @@ async function openDeviceList({ observer, scope, current, account, count, diagno
       }
       respond({ cancel:!permitted });
     });
-    await isolated.setProxy({ mode:'direct' });
+    if (useBound) {
+      try {
+        disconnect = await bindViewer(isolated,scope.localAddress,
+          () => live() && !scope.signal.aborted && current() === true);
+      } catch { return fail('route-bind'); }
+      if (!live()) { disconnect(); return null; }
+    } else await isolated.setProxy({ mode:'direct' });
     if (!live()) return null;
     const home = view();
     await home.loadURL(portal.href).catch(() => false);
@@ -238,7 +286,7 @@ async function openDeviceList({ observer, scope, current, account, count, diagno
       if (!live() || !state.info) return null;
       const success = URL.parse(home.webContents.getURL());
       if (success?.origin !== portal.origin || success.pathname.toLowerCase() !== '/eportal/success.jsp' ||
-          !await routed()) return null;
+          !await routed('portal')) return null;
       state.open = true;
       const visited = await home.webContents.executeJavaScriptInIsolatedWorld(1001,[{ code:'(' + visitList.toString() + ')()' }]);
       if (visited === 'expired') return fail('expired');
@@ -264,12 +312,12 @@ async function openDeviceList({ observer, scope, current, account, count, diagno
     if (!earlyFrame || !await earlyFrame.executeJavaScript("document.readyState === 'complete'")) await wait(1400);
     const frame = (await readyList(listFrame, state, live, wait, reading))?.frame;
     state.found = Boolean(frame);
-    if (!frame || !await routed()) return null;
+    if (!frame || !await routed('list')) return null;
     const a = await inspectFrame(frame, undefined, diagnostic);
     state.bound = Boolean(a);
     if (!a || !live() || listFrame() !== frame) return null;
     const refreshed = await refreshList(frame, listFrame, state, live, wait, 1700, reading);
-    if (!refreshed || !await routed()) return null;
+    if (!refreshed || !await routed('reload')) return null;
     const b = await inspectFrame(refreshed, undefined, diagnostic);
     if (!b || !live() || listFrame() !== refreshed) return null;
     // Only a post-submission read may recognise a delayed summary or the
@@ -279,7 +327,7 @@ async function openDeviceList({ observer, scope, current, account, count, diagno
           viewer.canRecheck(a.sessions,b.sessions,count)) return fail('updating');
       if (!a.same(b)) return fail('peers');
     }
-    if (!await routed()) return null;
+    if (!await routed('confirm')) return null;
     state.stable = true;
     state.ownerMatched = a.belongsTo(account);
     state.countMatched = a.sessions.length === count;
@@ -290,9 +338,24 @@ async function openDeviceList({ observer, scope, current, account, count, diagno
       // Block all idle traffic. The next network may be a different NIC.
       isolated.webRequest.onBeforeRequest((_details, respond) => respond({ cancel:true }));
       if (listing && !home.isDestroyed()) home.destroy();
+      if (enrolling) {
+        delete state.enrolling;
+        if (useBound) {
+          // Keep the two verified documents, never the old NIC's sockets or
+          // permits. No traffic is admitted until the new route passes its
+          // own direct checks in device-handoff.
+          disconnect();
+          disconnect = undefined;
+          try {
+            if (!await restoreDirect(isolated,live)) return fail('route-bind');
+          } catch { return fail('route-bind'); }
+          if (!await routed('confirm')) return null;
+        }
+      }
       if (!live() || listFrame() !== refreshed) return null;
       retained = retain({ original:a, listFrame, isolated, state, dispose,
-        ...(viewer ? { latest:b, window:listing || home } : {}) }) === true;
+        ...(viewer ? { latest:b, window:listing || home,
+          verifyRoute:async valid => await verify('action',valid) === 'ready' } : {}) }) === true;
       if (!retained) return fail('identity');
     }
     return a.sessions;
@@ -317,4 +380,4 @@ async function openDeviceList({ observer, scope, current, account, count, diagno
   }
 }
 
-module.exports = { allowRead, readFailure, readDeviceList, openDeviceList, refreshList, sameRoute, routeStatus, loginPath };
+module.exports = { allowRead, readFailure, readDeviceList, openDeviceList, refreshList, sameRoute, routeStatus, checkRoutes, loginPath };

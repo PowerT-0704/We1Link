@@ -188,7 +188,9 @@ class OnlineService {
     if (!this.origin) throw new Error('在线服务尚未配置。');
     const method = body ? 'POST' : 'GET';
     const key = method + ' ' + route.split('?', 1)[0];
-    const rateLimit = () => Object.assign(new Error('请求过于频繁，请稍后重试。'), { status: 429 });
+    const rateLimit = () => Object.assign(new Error('请求过于频繁，请稍后重试。'), {
+      status: 429, retryAt: this.throttledUntil.get(key),
+    });
     if (this.throttledUntil.get(key) > this.now()) throw rateLimit();
     const timeout = AbortSignal.timeout(5_000);
     const response = await this.fetchRequest(`${this.origin}${API_PREFIX}${route}`, {

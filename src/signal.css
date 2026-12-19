@@ -1,0 +1,77 @@
+/* Keep the mascot's tail accents in the same palette as the signal. */
+.connection-banner[data-effects] {
+  --spark:var(--blue,var(--accent,#467ad6));
+  --glint:color-mix(in srgb,var(--spark) 48%,#8beaff);
+}
+[data-appearance=gradient] .connection-banner[data-effects] {
+  --spark:var(--emblem,#2461b0); --glint:var(--wash);
+}
+[data-appearance=glass] .connection-banner[data-effects] {
+  --spark:color-mix(in srgb,var(--blue) 65%,#49aaff);
+}
+.signal-art { pointer-events:none; }
+.signal-burst {
+  --rim-start:51px; --rim-end:76px;
+  position:absolute; width:0; height:0; left:50%; top:50%; pointer-events:none;
+}
+.signal-burst i {
+  position:absolute; border-radius:50%; width:5px; height:5px; translate:-50% -50%;
+  background:var(--spark); opacity:0;
+  animation:signal-bloom 590ms cubic-bezier(.18,.66,.34,1) var(--lag) both;
+}
+.signal-burst i:nth-child(3n) { width:4px; height:4px; }
+.signal-burst i:nth-child(4n+1) { width:7px; height:7px; }
+[data-appearance=neumorphic] .signal-burst {
+  --rim-start:57px; --rim-end:84px;
+  i {
+    background:radial-gradient(circle at 32% 23%,var(--light),var(--glint) 32%,var(--spark) 85%);
+    box-shadow:1px 2px 3px var(--dim);
+  }
+}
+[data-appearance=gradient] .signal-burst i {
+  background:white; box-shadow:0 0 5px #ffffff9c;
+  &:nth-child(4n+1) { background:#ffe7a3; }
+}
+[data-appearance=liquid] .signal-burst i {
+  background:radial-gradient(circle at 32% 24%,white 10%,#a2d6ff 26%,#538bdf 65%,var(--accent));
+  box-shadow:inset -.5px -.5px 1px #fff9,0 1px 2px #356ac25e;
+}
+@media (min-width:700px) and (max-width:900px) {
+  [data-appearance=liquid] .connection-banner .signal-art { opacity:.88; }
+}
+[data-appearance=glass] .signal-burst i {
+  background:linear-gradient(125deg,white 20%,var(--glint) 32% 57%,var(--spark) 62%);
+  box-shadow:0 0 3px var(--spark);
+}
+@keyframes signal-bloom {
+  0% { opacity:0; transform:rotate(var(--angle)) translateX(var(--rim-start)) scale(.45); }
+  18% { opacity:1; }
+  52% { opacity:.94; transform:rotate(var(--angle)) translateX(calc(var(--rim-end) + var(--reach) - 5px)) scale(1); }
+  100% { opacity:0; transform:rotate(var(--angle)) translateX(calc(var(--rim-end) + var(--reach))) scale(.32); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .connection-banner[data-phase=reconnecting]:not([data-effects=off]) .signal-core path {
+    opacity:.2; transition:opacity 170ms ease-out;
+  }
+  .connection-banner[data-arrival=success] .signal-core { animation:signal-release 390ms ease-in-out; }
+  .connection-banner[data-arrival=restored] {
+    /* Lucide Wifi emits the dot, then the outer, middle and inner arcs. */
+    .signal-core path { animation:signal-light 135ms ease-out 40ms backwards; }
+    .signal-core path:nth-child(4) { animation-delay:143ms; }
+    .signal-core path:nth-child(3) { animation-delay:246ms; }
+    .signal-core path:nth-child(2) { animation-delay:349ms; }
+    .bubble-two { animation:signal-verify 250ms ease-in-out 495ms; }
+    .signal-shield path:last-child {
+      stroke-dasharray:10;
+      animation:signal-check 158ms ease-out 500ms backwards;
+    }
+  }
+}
+@keyframes signal-release { 20% { scale:.935; } 59% { scale:1.055; } }
+@keyframes signal-light { from { opacity:.2; } }
+@keyframes signal-verify { 50% { scale:1.08; } }
+@keyframes signal-check { from { opacity:0; stroke-dashoffset:10; } 10% { opacity:1; } to { stroke-dashoffset:0; } }
+:root:is([data-interacting],[data-reduce=true],:not([data-activity=active])) .signal-burst { visibility:hidden; }
+@media (forced-colors:active),(prefers-reduced-motion:reduce) {
+  .signal-burst { display:none; }
+}

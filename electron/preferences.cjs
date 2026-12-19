@@ -9,17 +9,18 @@ const fullPalettes = [...neumorphicPalettes, 'mint', 'apricot'];
 const defaults = () => ({
   theme: 'light', neumorphicTheme: 'light', gradientTheme: 'light', glassTheme: 'light',
   neumorphicPalette: 'default', gradientPalette: 'default', glassPalette: 'default',
-  characterMode: 'expressive', reducedMotion: false, notices: 'system',
+  characterMode: 'expressive', interactionEffects: 'light', reducedMotion: false, notices: 'system',
   quiet: { enabled: true, weekday: '23:00', weekend: '23:30', wake: '06:30', exceptions: {} },
 });
 
 function validatePreferences(value) {
   const { theme, neumorphicTheme = theme, gradientTheme = theme, glassTheme = 'light',
     neumorphicPalette = 'default', gradientPalette = 'default', glassPalette = 'default',
-    characterMode = 'expressive', reducedMotion, notices, quiet } = value || {};
+    characterMode = 'expressive', interactionEffects = 'light', reducedMotion, notices, quiet } = value || {};
   if (![theme, neumorphicTheme, gradientTheme, glassTheme].every(mode => ['light', 'dark', 'system'].includes(mode)) ||
       !neumorphicPalettes.includes(neumorphicPalette) || !fullPalettes.includes(gradientPalette) || glassPalette !== 'default' ||
-      !['expressive', 'simple', 'static', 'off'].includes(characterMode) || typeof reducedMotion !== 'boolean' ||
+      !['expressive', 'simple', 'static', 'off'].includes(characterMode) ||
+      !['off', 'light', 'enhanced'].includes(interactionEffects) || typeof reducedMotion !== 'boolean' ||
       !['system', 'app', 'off'].includes(notices) || typeof quiet?.enabled !== 'boolean') throw new Error('偏好选项无效。');
   const { enabled, weekday, weekend, wake, exceptions } = quiet;
   const time = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -32,7 +33,7 @@ function validatePreferences(value) {
         !['weekday', 'weekend', 'off'].includes(type)) throw new Error('日期或作息类型无效。');
   }
   return { theme, neumorphicTheme, gradientTheme, glassTheme, neumorphicPalette, gradientPalette, glassPalette,
-    characterMode, reducedMotion, notices, quiet: { enabled, weekday, weekend, wake, exceptions: { ...exceptions } } };
+    characterMode, interactionEffects, reducedMotion, notices, quiet: { enabled, weekday, weekend, wake, exceptions: { ...exceptions } } };
 }
 
 // A post-midnight outage belongs to the preceding evening in Shanghai.

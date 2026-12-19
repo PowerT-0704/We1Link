@@ -1,7 +1,7 @@
 'use strict';
 
 const { setTimeout: wait } = require('node:timers/promises');
-const { openDeviceList, allowRead, readFailure, refreshList, sameRoute, routeStatus, loginPath } = require('./device-inspector.cjs');
+const { openDeviceList, allowRead, readFailure, refreshList, sameRoute, routeStatus, checkRoutes, loginPath } = require('./device-inspector.cjs');
 const { inspectFrame } = require('./device-binding.cjs');
 const { matchesLocalDevice } = require('./device-view.cjs');
 
@@ -130,7 +130,9 @@ function createDeviceHandoff(observer, { open = openDeviceList, inspect = inspec
       const live = () => view && view === active && !view.spent && !view.gate && !view.reading &&
         !view.state.login && !view.redirected && observer.ready && current() &&
         sameAdapter(scope) && view.listFrame()?.url === view.url;
-      return await routeStatus(observer, scope, live) === 'missing' && live();
+      // A virtual default can now be checked by re-enrolling. Only a
+      // temporary lookup failure should postpone renewal of the old proof.
+      return await checkRoutes(observer,scope,live,{ preflight:true, initial:true }) === 'missing' && live();
     },
     async enroll(scope, { account, current, count, onFailure }) {
       close();
@@ -139,7 +141,7 @@ function createDeviceHandoff(observer, { open = openDeviceList, inspect = inspec
       const row = scope.adapter;
       if (!live() || !scope.pinned || !observer.ready || !Number.isInteger(count) || count < 1 ||
           (row.type !== 'wired' && !(row.type === 'wireless' && row.ssid === 'WIFI-STU'))) return null;
-      const sessions = await open({ observer, scope, current:live, account, count, onFailure }, context => {
+      const sessions = await open({ observer, scope, current:live, account, count, onFailure, preflight:true }, context => {
         const frame = context.listFrame();
         const source = context.original.sessions.filter(r => r.ip === scope.localAddress);
         if (!live() || !frame || source.length !== 1 || !matchesLocalDevice(scope, source[0]) ||

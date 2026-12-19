@@ -557,6 +557,7 @@ else {
     createWindow(!openedAtLogin || service.appInfo.needsOnboarding);
     tray = new Tray(iconImage().resize({ width: 20, height: 20 }));
     tray.on('double-click', showWindow);
+    let wasConnected = false;
     service.on('snapshot', snapshot => {
       deviceManager.invalidate();
       if (snapshot.connection.status === 'connected' && !tooltipTimer) {
@@ -570,6 +571,9 @@ else {
       if (!snapshot.app.needsOnboarding) {
         online.updateGuard(snapshot);
         announcements?.setScope(snapshot);
+        const connected = snapshot.connection.status === 'connected';
+        if (connected && !wasConnected) announcements?.networkRestored();
+        wasConnected = connected;
       }
       if (win && !win.isDestroyed()) win.webContents.send('campus:snapshot', snapshot);
       updateTray(snapshot);
@@ -583,7 +587,7 @@ else {
       const initialSnapshot = service.snapshot();
       online.updateGuard(initialSnapshot);
       announcements?.setScope(initialSnapshot);
-      void announcements?.refresh();
+      announcements?.start();
       updateTray(initialSnapshot);
       if (windowsObserver) {
         roaming = createWifiRoaming({
@@ -593,6 +597,7 @@ else {
         service.on('wifi-ready', () => roaming.update(true));
         service.on('wifi-state', () => roaming.update());
         windowsObserver.on('change', () => {
+          if (windowsObserver.rows.length) announcements?.networkRestored();
           void service.onNetworkChanged().catch(() => {});
           roaming.update();
         });

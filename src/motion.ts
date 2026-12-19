@@ -6,8 +6,7 @@ export function installMotion() {
   let settle: number | undefined;
   let edge = window.innerWidth - 26;
 
-  function suspendRefraction() {
-    if (root.dataset.appearance !== 'liquid' && root.dataset.appearance !== 'glass') return;
+  function suspendEffects() {
     if (settle === undefined) root.dataset.interacting = '';
     window.clearTimeout(settle);
     settle = window.setTimeout(() => {
@@ -18,7 +17,7 @@ export function installMotion() {
   function scroll(event: Event) {
     const box = event.target === document ? root : event.target;
     if (!(box instanceof HTMLElement)) return;
-    suspendRefraction();
+    suspendEffects();
     if (!thumbs.has(box)) box.dataset.scrolling = '';
     window.clearTimeout(thumbs.get(box));
     thumbs.set(box, window.setTimeout(() => {
@@ -35,9 +34,9 @@ export function installMotion() {
   }
   window.addEventListener('resize', () => {
     edge = window.innerWidth - 26;
-    suspendRefraction();
+    suspendEffects();
   });
-  document.addEventListener('wheel', suspendRefraction, { passive:true, capture:true });
+  document.addEventListener('wheel', suspendEffects, { passive:true, capture:true });
   document.addEventListener('scroll', scroll, { passive:true, capture:true });
   document.addEventListener('pointermove', pointer, { passive:true });
   root.addEventListener('pointerleave', leave);

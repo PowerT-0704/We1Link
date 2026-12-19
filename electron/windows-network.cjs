@@ -84,7 +84,8 @@ class WindowsNetworkObserver extends EventEmitter {
     const lines = createInterface({ input: child.stdout, crlfDelay: Infinity });
     lines.on('line', line => {
       if (this.child !== child) return;
-      const [kind, first, data, extra = ''] = line.split('\t');
+      const fields = line.split('\t');
+      const [kind, first, data, extra = ''] = fields;
       if (['A', 'V', 'J'].includes(kind)) {
         if (this.wifiRequest?.kind === kind && this.wifiRequest.id === first) {
           this.wifiRequest.finish(wifiStatuses.includes(data) ? data : 'unavailable', extra);
@@ -132,8 +133,9 @@ class WindowsNetworkObserver extends EventEmitter {
         if (changed) this.emit('change');
         else this.emit('route');
       }
-      if (kind === 'R') this.pending.get(first)?.(parseRow(data));
-      if (kind === 'M') this.pending.get('mac-' + first)?.(data);
+      if (kind === 'R') this.pending.get(first)?.(parseRow(data),
+        data === '' && ['virtual','mismatch'].includes(extra) ? extra : 'missing');
+      if (kind === 'M') this.pending.get('mac-' + first)?.(data, fields.length === 4 ? extra : '');
     });
     const unavailable = () => {
       if (this.child !== child) return;
@@ -156,14 +158,29 @@ class WindowsNetworkObserver extends EventEmitter {
   }
 
   localMacs() {
+    return this.requestLocalMacs(false);
+  }
+
+  localInterfaces() {
+    return this.requestLocalMacs(true);
+  }
+
+  requestLocalMacs(withTypes) {
     if (!this.ready || !this.child?.stdin.writable || this.pending.size >= 8) return Promise.resolve(null);
     const id = String(++this.nextRequest);
     return new Promise(resolve => {
-      const finish = value => {
+      const finish = (value, media = '') => {
         clearTimeout(timer);
         this.pending.delete('mac-' + id);
-        resolve(this.ready && typeof value === 'string' && /^[0-9a-f]{12}(,[0-9a-f]{12}){0,255}$/i.test(value)
-          ? value.toLowerCase().split(',') : null);
+        if (!this.ready || typeof value !== 'string' || !/^[0-9a-f]{12}(,[0-9a-f]{12}){0,255}$/i.test(value)) return resolve(null);
+        const macs = value.toLowerCase().split(',');
+        if (!withTypes) return resolve(macs);
+        // An old observer has no medium column. Never infer it from active
+        // routes, which omit disconnected adapters and their permanent MACs.
+        const labels = media.split(',');
+        if (labels.length !== macs.length || labels.some(label => label !== 'both' && !types.includes(label))) return resolve(null);
+        resolve(macs.flatMap((mac, index) =>
+          (labels[index] === 'both' ? types : [labels[index]]).map(type => ({ mac, type }))));
       };
       const timer = setTimeout(() => finish(null), 1100);
       this.pending.set('mac-' + id, finish);
@@ -172,22 +189,31 @@ class WindowsNetworkObserver extends EventEmitter {
   }
 
   route(address, interfaceIndex) {
-    if (!this.ready || !isIPv4(address) || !this.child?.stdin.writable || this.pending.size >= 8 ||
-        (interfaceIndex !== undefined && !isIndex(interfaceIndex))) return Promise.resolve(null);
+    return this.routeDetail(address, interfaceIndex).then(result => result.row);
+  }
+
+  routeDetail(address, interfaceIndex) {
+    if (!this.ready || !isIPv4(address) || !this.child?.stdin.writable ||
+        (interfaceIndex !== undefined && !isIndex(interfaceIndex))) return Promise.resolve({ row:null, reason:'missing' });
+    if (this.pending.size >= 8) return Promise.resolve({ row:null, reason:'busy' });
     const id = String(++this.nextRequest);
     return new Promise(resolve => {
-      const finish = result => {
+      const finish = (result, reason = 'missing') => {
         clearTimeout(timer);
         this.pending.delete(id);
-        if (!result || !this.ready || this.wireConnected === null ||
-            (interfaceIndex !== undefined && result.index !== interfaceIndex) ||
-            (result.type === 'wired' ? !this.wireConnected : this.wireConnected && interfaceIndex === undefined)) return resolve(null);
+        if (!this.ready || this.wireConnected === null) return resolve({ row:null, reason:'missing' });
+        if (!result) return resolve({ row:null, reason });
+        if ((interfaceIndex !== undefined && result.index !== interfaceIndex) ||
+            (result.type === 'wired' ? !this.wireConnected : this.wireConnected && interfaceIndex === undefined)) {
+          return resolve({ row:null, reason:'mismatch' });
+        }
         // A disconnect or profile change may arrive before the reply to R.
         const current = this.rows.find(row => row.index === result.index && row.networkId === result.networkId &&
           row.type === result.type && row.ssid === result.ssid && (!row.savedProfile || result.savedProfile));
-        resolve(current && result.addresses.every(address => current.addresses.includes(address)) ? result : null);
+        resolve(current && result.addresses.every(ip => current.addresses.includes(ip))
+          ? { row:result, reason:'ready' } : { row:null, reason:'stale' });
       };
-      const timer = setTimeout(() => finish(null), 450);
+      const timer = setTimeout(() => finish(null,'timeout'), 450);
       this.pending.set(id, finish);
       this.child.stdin.write(['R', id, address, ...(interfaceIndex === undefined ? [] : [interfaceIndex])].join('\t') + '\n');
     });

@@ -21,7 +21,8 @@ function fixture(t, wireless = false) {
   const scope = { adapter,pinned:true,localAddress:row(1).ip,signal:controller.signal };
   const entry = { id:9, username:account, signal:scope.signal };
   const f = { scope, entry, controller, now:0, active:account, macs:[row(1).mac,row(2).mac],
-    shown:true, focus:true, sent:[], progress:[], rows:[1,2,3,4,5].map(row), reads:0, closed:0 };
+    shown:true, focus:true, sent:[], progress:[], rows:[1,2,3,4,5].map(row), reads:0, closed:0,
+    sources:[{address:row(1).ip,mac:row(1).mac}] };
   const observer = { ready:true,rows:[adapter],localMacs:async()=>f.macs,route:async()=>adapter };
   const service = f.service = {
     currentPortalOverview:()=>f.entry,currentAccount:()=>({username:f.active}),portalChanged:()=>false,
@@ -30,7 +31,7 @@ function fixture(t, wireless = false) {
   };
   const hooks = f.hooks = {
     parent:()=>null, foreground:()=>f.focus, visible:()=>f.shown, progress:value=>f.progress.push(value), writable:true,
-    interfaces:()=>({ nic:[{address:row(1).ip,mac:row(1).mac}] }), wait:async ms=>f.onWait?.(ms), now:()=>f.now,
+    interfaces:()=>({ nic:f.sources }), wait:async ms=>f.onWait?.(ms), now:()=>f.now,
     read:async opts=>{
       f.reads++;
       if (f.failure) { opts.onFailure(f.failure);return null; }
@@ -69,7 +70,8 @@ for (const wifi of [false,true]) test('first verified roster allows direct batch
   assert.equal(first.canBatch,true);
   assert.deepEqual(first.devices.map(d=>d.local),[true,true,false,false,false]);
   assert.equal(first.devices[0].mac,'02:00:00:00:00:01');
-  assert.deepEqual(Object.keys(first.devices[0]).sort(),['ip','key','local','locked','mac','startedAt']);
+  assert.deepEqual(first.devices.map(d=>d.localMedium),[wifi?'wireless':'wired',null,null,null,null]);
+  assert.deepEqual(Object.keys(first.devices[0]).sort(),['ip','key','local','localMedium','locked','mac','startedAt']);
   assert.ok(first.devices.every(device=>device.locked===false));
   assert.ok(!JSON.stringify(first).includes(account));
   const result=await f.manager.remove(await f.prepare(first,3,5,4));
@@ -82,6 +84,56 @@ for (const wifi of [false,true]) test('first verified roster allows direct batch
   await assert.rejects(f.prepare(first,4));
 });
 
+for (const wifi of [false,true]) test('native MAC identifies a disconnected interface without claiming it is active '+wifi,async t=>{
+  const f=fixture(t,wifi);
+  const active=wifi?'wireless':'wired', other=wifi?'wired':'wireless';
+  f.service.network.observer.localInterfaces=async()=>[
+    {mac:row(1).mac,type:active},{mac:row(2).mac,type:other},{mac:row(6).mac,type:other},
+  ];
+  const list=await f.list();
+  assert.deepEqual(list.devices.map(d=>d.localMedium),[active,other,null,null,null]);
+  assert.deepEqual(list.devices.map(d=>d.local),[true,true,false,false,false]);
+  assert.ok(!JSON.stringify(list).includes(row(6).mac));
+  await assert.rejects(f.prepare(list,2));
+  assert.deepEqual(f.sent,[]);
+});
+test('a second Wi-Fi adapter can be disconnected while the first Wi-Fi is in use',async t=>{
+  const f=fixture(t,true);
+  f.service.network.observer.localInterfaces=async()=>f.macs.map(mac=>({mac,type:'wireless'}));
+  const list=await f.list();
+  assert.deepEqual(list.devices.map(d=>d.localMedium),['wireless','wireless',null,null,null]);
+  await assert.rejects(f.prepare(list,2));
+});
+for (const reason of ['missing-type','ip-only','shared-mac','conflicting-route','reused-ip','ambiguous-ip']) {
+  test('uncertain local evidence preserves protection without a label '+reason,async t=>{
+    const f=fixture(t);
+    const observer=f.service.network.observer;
+    const adapters=[{mac:row(1).mac,type:'wired'},{mac:row(2).mac,type:'wireless'}];
+    observer.localInterfaces=async()=>reason==='missing-type'?null:adapters;
+    if(reason==='ip-only'){
+      adapters.pop();
+      f.macs.pop();
+      observer.rows.push({type:'wireless',addresses:[row(2).ip]});
+    }
+    if(reason==='shared-mac')adapters.push({mac:row(2).mac,type:'wired'});
+    if(reason==='conflicting-route')observer.rows.push({type:'wired',addresses:[row(2).ip]});
+    if(reason==='reused-ip')f.sources.push({address:row(2).ip,mac:row(6).mac});
+    if(reason==='ambiguous-ip')f.sources.push({address:row(2).ip,mac:row(2).mac},{address:row(2).ip,mac:row(6).mac});
+    const list=await f.list();
+    assert.equal(list.devices[1].local,true);
+    assert.equal(list.devices[1].localMedium,null);
+    await assert.rejects(f.prepare(list,2));
+    assert.deepEqual(f.sent,[]);
+  });
+}
+test('a native type conflicting with the verified current interface stays generic',async t=>{
+  const f=fixture(t);
+  f.service.network.observer.localInterfaces=async()=>f.macs.map(mac=>({mac,type:'wireless'}));
+  const list=await f.list();
+  assert.equal(list.devices[0].local,true);
+  assert.equal(list.devices[0].localMedium,null);
+  await assert.rejects(f.prepare(list,1));
+});
 for (const indexes of [[1],[2],[1,3,4],[2,3],[3,3],[]]) test('reject unconfirmed or protected selection '+indexes,async t=>{
   const f=fixture(t);
   await assert.rejects(f.prepare(await f.list(),...indexes));

@@ -10,7 +10,7 @@ const accountOf = value => typeof value === 'string' && /^\d{4,24}@(ct|cm|cu)$/i
 const usableIp = value => isIPv4(value) && !/^(?:0\.|127\.|169\.254\.)/.test(value) && Number(value.split('.')[0]) < 224;
 const positive = value => Number.isSafeInteger(value) && value > 0;
 const preparationFailures = new Set(['route','read-timeout','loading','expired','identity','peers',
-  'route-mismatch','cancelled','incomplete']);
+  'route-mismatch','route-bind','cancelled','incomplete']);
 const sessionId = value => positive(value) || (typeof value === 'string' && value.length <= 256 &&
   /[\da-z]/i.test(value) && !/[?&#\s\p{C}]/u.test(value) && !value.includes('://'));
 const startTime = value => positive(value) || (typeof value === 'string' &&

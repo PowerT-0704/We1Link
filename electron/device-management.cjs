@@ -15,8 +15,21 @@ const unavailable = '校方设备名单暂时无法读取，请稍后刷新或�
 const limitations = {
   expired:'设备管理授权已失效，请打开认证页重新核实。', identity, peers:stale, cancelled:stale,
   route:'设备管理路由尚未就绪，请稍后刷新。', 'route-mismatch':'请确认校园网和设备管理使用同一张网卡。',
-  'read-timeout':'读取设备名单超时，请稍后刷新。', loading:unavailable, incomplete:unavailable,
+  'route-bind':'未能通过已认证的校园网卡访问设备页，请检查校园网连接后重试。',
+  window:'校方管理窗口未能打开，请关闭窗口后重试。',
+  'read-timeout':'读取设备名单超时，请稍后刷新。', loading:'校方设备页加载未完成，请重试。', incomplete:unavailable,
 };
+const routeFailures = {
+  timeout:'路由查询超时', busy:'路由查询繁忙', stale:'网卡信息已变化',
+  missing:'暂时没有可用路由', mismatch:'与已认证的网卡不一致', virtual:'系统选用了虚拟网卡',
+};
+const stages = { start:'打开窗口', portal:'认证页', list:'读取名单', reload:'复查名单', confirm:'核实身份', action:'操作前核验' };
+function failureMessage(ctx) {
+  const route = ctx.route;
+  if (!route || !['route','route-mismatch'].includes(ctx.failure)) return limitations[ctx.failure] || unavailable;
+  const action = ctx.failure === 'route-mismatch' ? '请核对当前校园网连接后重试。' : '请稍后重试。';
+  return route + '，' + action;
+}
 class DeviceError extends Error {}
 function requireState(valid, message = stale) {
   if (!valid) throw new DeviceError(message);
@@ -37,7 +50,7 @@ const networkKey = scope => JSON.stringify([scope.adapter.index,scope.adapter.ty
 async function dispatchOne(view, row, { scope, observer, current, account, admitted }, inspect = inspectFrame) {
   const frame = view.listFrame();
   const live = () => current() && view.valid() && frame && !frame.detached && view.listFrame() === frame;
-  if (!live() || !await sameRoute(observer, scope, live)) return false;
+  if (!live() || !await (view.verifyRoute ? view.verifyRoute(live) : sameRoute(observer, scope, live))) return false;
   const fresh = await inspect(frame);
   if (!live() || !fresh?.same(view.latest) || !fresh.same(view.original)) return false;
   const gate = fresh.arm(row, { original:view.original, account, valid:live });
@@ -123,9 +136,29 @@ function createDeviceManager(service, {
       if (unicast(normalize(row.mac))) ctx.macs.add(normalize(row.mac));
     }
     for (const adapter of observer.rows) for (const ip of adapter.addresses) ctx.ips.add(ip);
+    return rows;
   }
   function local(ctx,row) {
     return ctx.macs.has(row.mac) || ctx.ips.has(row.ip);
+  }
+  async function inventory() {
+    const adapters = await observer.localInterfaces?.();
+    if (adapters) return { adapters, macs:adapters.map(adapter => adapter.mac) };
+    return { adapters:[], macs:await observer.localMacs() };
+  }
+  // This labels a physical interface, not an active link. An IP alone protects
+  // the row but cannot identify its medium. Never use this label to authorize.
+  function localMedium(ctx,row,sources) {
+    if (!row.local) return null;
+    const types = new Set(ctx.adapters.filter(adapter => adapter.mac === row.mac).map(adapter => adapter.type));
+    const matches = sources.filter(source => source.address === row.ip);
+    if (matches.length > 1 || (matches.length && normalize(matches[0].mac) !== row.mac)) return null;
+    if (matches.length && row.ip === ctx.scope.localAddress) types.add(ctx.scope.adapter.type);
+    for (const adapter of observer.rows) {
+      if ((matches.length || types.size) && adapter.addresses.includes(row.ip)) types.add(adapter.type);
+    }
+    const [type] = types;
+    return types.size === 1 && (type === 'wired' || type === 'wireless') ? type : null;
   }
   function eligible(ctx,row) {
     return writable && ctx.identified && unicast(row.mac) && !local(ctx,row) &&
@@ -138,8 +171,9 @@ function createDeviceManager(service, {
   async function options(ctx) {
     requireState(current(ctx));
     ctx.failure = null;
-    let [overview, macs] = await Promise.all([
-      service.getPortalOverview(ctx.id,true), observer.localMacs(),
+    ctx.route = null;
+    let [overview, { macs, adapters }] = await Promise.all([
+      service.getPortalOverview(ctx.id,true), inventory(),
     ]);
     // The first online overview can precede the device card. Retry only
     // the read, never a mismatched identity or a management action.
@@ -155,12 +189,30 @@ function createDeviceManager(service, {
     const count = overview.deviceCount;
     requireState(Number.isInteger(count) && count >= 0 && count <= 32, unavailable);
     protect(ctx);
+    ctx.adapters = adapters;
     if (macs) for (const mac of macs) ctx.macs.add(mac);
     const source = Object.values(interfaces()).flat().filter(r => !r.internal && r.address === ctx.scope.localAddress);
     ctx.identified = source.length === 1 && Boolean(macs?.includes(normalize(source[0].mac)));
     return {
       observer, scope:ctx.scope, account:ctx.account, count, parent:parent(), current:() => current(ctx),
-      onFailure:reason => { ctx.failure = reason; },
+      onRoute:({ stage, entry, reason, ms, pinned }) => {
+        if (!current(ctx) || !Object.hasOwn(routeFailures,reason) || !Object.hasOwn(stages,stage)) return;
+        ctx.route = (entry === 'portal' ? '认证入口' : '设备入口') + routeFailures[reason];
+        if (reason === 'virtual') {
+          if (ctx.virtual) return;
+          ctx.virtual = true;
+        }
+        service.emit?.('guard-event','device-route-' + reason,ctx.scope.adapter.type);
+        service.log?.(reason === 'virtual' ? 'info' : 'warning',
+          stages[stage] + ' · ' + ctx.route + (pinned ? '（指定校园网卡）' : '') + ' · ' + ms + ' 毫秒', false);
+      },
+      onFailure:reason => {
+        ctx.failure = reason;
+        if (current(ctx) && reason !== 'cancelled') {
+          service.emit?.('guard-event',reason === 'route-bind' ? 'device-route-bind' : 'device-read-failed',ctx.scope.adapter.type);
+          service.log?.('warning', failureMessage(ctx), false);
+        }
+      },
       onAdmitted:row => admitted(ctx,row),
       verifyOfficial:expected => withList(ctx, rows => unchanged(rows,expected)),
       canManage:row => {
@@ -179,12 +231,12 @@ function createDeviceManager(service, {
     try {
       requireState(current(ctx));
       requireState(view?.valid() && view.original.same(view.latest) && view.latest.belongsTo(ctx.account),
-        limitations[ctx.failure] || unavailable);
+        failureMessage(ctx));
       const rows = view.latest.sessions;
       requireState(rows.length === opts.count && rows.every(row => isIPv4(row.ip) && unicast(row.mac)) &&
         rows.filter(row => matchesLocalDevice(ctx.scope,row,interfaces)).length === 1, identity);
-      protect(ctx);
-      return await fn(rows,view);
+      const sources = protect(ctx);
+      return await fn(rows,view,sources);
     } finally {
       if (view) await view.dispose();
     }
@@ -230,13 +282,14 @@ function createDeviceManager(service, {
   }
   async function list(id) {
     const ctx = begin(id);
-    return exclusive(ctx, () => withList(ctx, rows => {
+    return exclusive(ctx, () => withList(ctx, (rows,view,sources) => {
       ctx.records = rows.map(row => ({ ...row, key:randomUUID(), local:local(ctx,row) }));
       const devices = ctx.records.map(row => ({
         key:row.key,ip:row.ip,mac:row.mac.match(/../g).join(':').toUpperCase(),startedAt:row.startedAt,
-        local:row.local,locked:spent.has(fingerprint(ctx.account,row)),
+        local:row.local,localMedium:localMedium(ctx,row,sources),locked:spent.has(fingerprint(ctx.account,row)),
       }));
       const canManage = Boolean(writable && ctx.identified && rows.length);
+      service.emit?.('guard-event','device-list-ready',ctx.scope.adapter.type);
       return { token:ctx.token, devices, canManage, canBatch:canManage };
     }));
   }
@@ -246,7 +299,7 @@ function createDeviceManager(service, {
       const opts = await options(ctx);
       const view = await official(opts);
       try {
-        requireState(current(ctx) && view?.valid(),limitations[ctx.failure] || unavailable);
+        requireState(current(ctx) && view?.valid(),failureMessage(ctx));
         ctx.window = view;
         await view.closed;
         // Let Windows return focus to the parent without taking it from

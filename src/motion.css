@@ -44,16 +44,91 @@
       &:active:not(:disabled) { scale:.98; }
     }
     .toggle,.toggle > span { transition-duration:180ms; }
-    .saved-account-face,.saved-account-face::before,.appearance-options button { transition-duration:160ms; }
+    .appearance-options button { transition-duration:160ms; }
     .saved-account-card,.home-saved-account :is(.saved-account-emblem,.saved-account-identity,.saved-account-details) {
       animation-duration:160ms;
     }
     dialog[open]:not(.welcome-dialog) { animation:dialog-arrive 200ms cubic-bezier(.2,.75,.25,1); }
-    .connection-banner:has(.mascot-spot :is([data-scene=success],[data-scene=restored])) .orbit-one {
+    .connection-banner[data-arrival=success] .orbit-one {
       animation:signal-arrive 650ms ease-out;
     }
   }
+  /* Keep the selected level stable across blur/focus. Changing the animation
+     name on refocus would replay every entrance on the current page. */
+  :root[data-reduce=false] .app-shell[data-motion=enhanced] {
+    --response:cubic-bezier(.2,.78,.24,1);
+    --enter:0 9px;
+    --push:.96;
+    .nav-glider.animated { transition:transform 310ms var(--response); }
+    .nav-item.active > svg { animation:nav-land 410ms var(--response); }
+    .nav-item:not(.active) > svg,.overview-entry-arrow,.wifi-summary svg:last-child {
+      transition:translate 210ms var(--response),transform 210ms var(--response);
+    }
+    .nav-item:not(.active):hover > svg,.overview-entry:hover .overview-entry-arrow { translate:3px 0; }
+    :is(.button,.icon-button,.wifi-summary,.overview-entry,.appearance-options button,.motion-review button) {
+      transition:scale 280ms var(--response),background-color 140ms,color 140ms,box-shadow 140ms;
+      &:active:enabled { scale:var(--push); transition-duration:70ms; }
+    }
+    .toggle > span { transition:transform 270ms var(--response),scale 170ms var(--response); }
+    .toggle:active:enabled > span { scale:1.15 .88; }
+    .appearance-options [aria-checked=true] .option-label > span { animation:confirm-mark 360ms var(--response); }
+    main[data-page] > :is(.connection-banner,.overview-grid,.settings-layout,.full-log-card,.stats-strip) {
+      animation:panel-in 285ms var(--response) backwards;
+    }
+    main[data-page] > .overview-grid { animation-delay:52ms; }
+    .settings-layout > .card:nth-child(-n+3) .section-title .icon-tile {
+      animation:confirm-mark 355ms 50ms var(--response) backwards;
+    }
+    .wifi-panel:popover-open,.announcement-list details[open] > :not(summary),.quiet-card .fields,
+    .handoff-setting dl,.guard-resume {
+      animation:unfold 245ms var(--response);
+    }
+    dialog[open]:not(.welcome-dialog) { animation:focus-panel 280ms var(--response); }
+    .connection-banner[data-arrival=success] ~ .overview-grid .session-notice.verified > svg {
+      animation:confirm-mark 410ms 145ms var(--response);
+    }
+  }
+  :root[data-appearance=neumorphic] .app-shell[data-motion=enhanced] {
+    --response:cubic-bezier(.22,1.43,.34,1);
+    --push:.935;
+  }
+  :root[data-appearance=gradient] .app-shell[data-motion=enhanced] {
+    --enter:16px 0;
+    .nav-item.active > svg { animation-name:drift-in; }
+    .stats-strip > div { animation:drift-in 360ms var(--response) backwards; }
+    .stats-strip > div:nth-child(2) { animation-delay:65ms; }
+    .stats-strip > div:nth-child(3) { animation-delay:120ms; }
+  }
+  :root[data-appearance=liquid] .app-shell[data-motion=enhanced] {
+    --response:cubic-bezier(.18,1.22,.35,1);
+    --enter:0 12px;
+    .nav-item.active::before {
+      content:''; pointer-events:none; position:absolute; inset:0; border-radius:inherit;
+      box-shadow:inset 0 2px 2px #fff,inset 0 -2px 3px #77acfb80;
+      animation:liquid-rim 540ms ease-out both;
+    }
+  }
+  /* Do not translate the large frosted surfaces over the scene. */
+  :root[data-appearance=glass][data-reduce=false] .app-shell[data-motion=enhanced] {
+    --enter:0 0;
+    --push:.975;
+    .nav-item.active > svg { animation-name:confirm-mark; }
+    .nav-glider.animated { transition-duration:240ms; }
+    main[data-page] > :is(.connection-banner,.overview-grid,.settings-layout,.full-log-card) {
+      animation:surface-arrive 220ms ease-out;
+    }
+  }
 }
+@keyframes panel-in { from { opacity:.58; translate:var(--enter); } }
+@keyframes nav-land {
+  0% { scale:.8; rotate:-12deg; }
+  58% { scale:1.2; rotate:6deg; }
+}
+@keyframes confirm-mark { from { scale:.86; } 52% { scale:1.08; } }
+@keyframes drift-in { from { opacity:.56; translate:-11px 0; } }
+@keyframes unfold { from { opacity:.32; translate:0 -6px; } }
+@keyframes focus-panel { from { opacity:.55; translate:var(--enter); scale:.956; } }
+@keyframes liquid-rim { 0%,100% { opacity:0; } 42% { opacity:1; } }
 @keyframes page-arrive { from { opacity:.74; translate:0 4px; } }
 @keyframes surface-arrive { from { opacity:.8; } }
 @keyframes dialog-arrive { from { opacity:.76; translate:0 4px; scale:.99; } }

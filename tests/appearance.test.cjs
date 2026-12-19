@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { Preferences, defaults, validatePreferences } = require('../electron/preferences.cjs');
 const { YibinService } = require('../electron/yibin.cjs');
-const { poseFor, arrival, interactive } = require('../src/character.ts');
+const { poseFor, arrival, interactive, recoveryPose } = require('../src/character.ts');
 
 function temporary(t) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'we1link-theme-'));
@@ -45,7 +45,7 @@ for (const [key,retired] of [
     };
     fs.writeFileSync(file, JSON.stringify(old));
     const prefs = new Preferences(directory);
-    const expected = { ...old, [key]:'default' };
+    const expected = { ...old, [key]:'default', interactionEffects:'light' };
     assert.deepEqual(prefs.value, expected);
     assert.throws(() => validatePreferences(old), /偏好选项无效/);
     assert.throws(() => prefs.save(old), /偏好选项无效/);
@@ -101,9 +101,24 @@ test('expressive is the initial dinosaur, persisted quiet and static modes are n
   }
 });
 
-test('invalid colours and roles are rejected before committing a setting', t => {
+test('interaction effects default to light and persist independently of character and reduced motion', t => {
+  const directory = temporary(t);
+  const service = new YibinService({ directory, operation: () => assert.fail('effects must not query the network') });
+  t.after(() => service.dispose());
+  assert.equal(service.snapshot().preferences.interactionEffects, 'light');
+  const original = { ...service.snapshot().preferences, characterMode:'static', reducedMotion:true };
+  service.savePreferences(original);
+  for (const interactionEffects of ['enhanced','off','light']) {
+    const expected = { ...original, interactionEffects };
+    const saved = service.savePreferences({ ...service.snapshot().preferences, interactionEffects });
+    assert.deepEqual(saved.preferences, expected);
+    assert.deepEqual(new Preferences(directory).value, expected);
+  }
+});
+
+test('invalid colours, roles and interaction effects are rejected before committing a setting', t => {
   const prefs = new Preferences(temporary(t));
-  for (const key of ['neumorphicTheme','gradientTheme','glassTheme','theme','neumorphicPalette','gradientPalette','glassPalette','characterMode']) {
+  for (const key of ['neumorphicTheme','gradientTheme','glassTheme','theme','neumorphicPalette','gradientPalette','glassPalette','characterMode','interactionEffects']) {
     assert.throws(() => prefs.save({ ...prefs.value, [key]:'unknown' }));
   }
   for (const characterMode of ['simple','expressive','static','off']) {
@@ -223,6 +238,19 @@ test('only confirmed transitions celebrate, never ordinary periodic checks', () 
   assert.equal(arrival('recovering', 'online'), 'restored');
   for (const pose of ['online','paused','checking','waiting','failed']) assert.equal(arrival(pose, 'online'), undefined);
   for (const scene of ['failed','waiting','recovering','connecting','checking','success','sleep']) assert.equal(interactive(scene), false);
+});
+
+test('the head stays still through recovery probes and only nods on confirmed recovery', () => {
+  let current = 'recovering';
+  for (const next of ['checking','connecting','checking','recovering']) {
+    current = recoveryPose(current,next);
+    assert.equal(current,'recovering');
+    assert.equal(arrival(current,next),undefined);
+  }
+  assert.equal(arrival(current,recoveryPose(current,'online')),'restored');
+  for (const next of ['paused','sleep','failed','offline','waiting']) assert.equal(recoveryPose(current,next),next);
+  assert.equal(recoveryPose('online','checking'),'checking');
+  assert.equal(recoveryPose('offline','connecting'),'connecting');
 });
 
 test('dinosaur follows recovery, checking and pause separately from connectivity', () => {

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
      width="1280" height="248" viewBox="0 0 1280 248" role="img" aria-labelledby="title description">
   <title id="title">微连小恐龙的四种网络状态</title>
-  <desc id="description">正在连接时信号闪动，认证成功时跳起，恢复连接时探头，夜间节能时睡觉。</desc>
+  <desc id="description">正在连接时信号闪动，认证成功时跳起，恢复在线后信号逐级点亮、小恐龙轻轻点头，夜间节能时两枚 Z 交替向右上方飘散。</desc>
 
   <style>
     .label { font: 600 22px "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", sans-serif; letter-spacing: 1px; text-anchor: middle; fill: #254e63 }
@@ -10,25 +10,31 @@
     .connecting .paw { transform: rotate(-63deg); transform-origin: 65px 109px }
     .jump, .rest { transform-origin: 78px 131px }
     .shadow { transform-origin: 77px 133px }
-    .peek, .sleepy { transform-origin: 79px 83px }
-    .peek { transform: rotate(-14deg) translateY(-4px) }
+    .nod, .sleepy { transform-origin: 79px 83px }
+    .recovering .signal use { transform-origin: 112px 31px }
     .rest { transform: scaleY(.88) }
     .sleepy { transform: translateY(6px) rotate(8deg) }
     .stars { transform-origin: 78px 62px }
     .snore { font: 700 18px "Segoe UI", sans-serif; fill: #158277; stroke: none }
+    .snore text { transform-box: fill-box; transform-origin: center; transform: scale(.72) }
+    .snore text + text { transform: translate(13px,-21px) }
 
     @media (prefers-reduced-motion: no-preference) {
       .connecting .inner, .connecting .outer { animation: signal 1.5s ease-in-out infinite }
       .connecting .outer { animation-delay: .33s }
       .blink { animation: blink 5.6s ease infinite }
-      .recovering .blink { animation-delay: -2.7s }
+      .recovering .blink { animation: blink 4s ease infinite }
       .jump { animation: jump 2.6s ease infinite }
       .shadow { animation: shadow 2.6s ease infinite }
       .stars { animation: spark 2.6s ease infinite }
-      .peek { animation: peek 2s ease-in-out infinite }
+      .recovering .signal { animation: fade 4s ease infinite }
+      .recovering .seed { animation: seed 4s ease-out infinite }
+      .recovering .inner { animation: inner 4s ease-in-out infinite }
+      .recovering .outer { animation: outer 4s ease-in-out infinite }
+      .nod { animation: nod 4s ease-in-out infinite }
       .rest { animation: breathe 3.8s ease-in-out infinite }
-      .snore text { animation: drift 3.8s ease-in-out infinite }
-      .snore text + text { animation-delay: -.64s }
+      .snore text { animation: drift 4.4s linear infinite }
+      .snore text + text { animation-delay: -2.2s }
     }
     @keyframes signal {
       0%, 100% { opacity: .25 }
@@ -52,17 +58,40 @@
       0%, 46%, 100% { opacity: 0; transform: scale(.7) }
       21% { opacity: 1; transform: scale(1.1) }
     }
-    @keyframes peek {
-      0%, 100% { transform: rotate(-8deg) }
-      50% { transform: translate(4px,-3px) rotate(5deg) }
+    /* One second of waiting, then the client's 884 ms recovery sequence. */
+    @keyframes fade {
+      0%, 88% { opacity: 1 }
+      98%, 100% { opacity: 0 }
+    }
+    @keyframes seed {
+      0%, 28.875% { transform: scale(0) }
+      31.3% { transform: scale(1.18) }
+      32.75%, 100% { transform: scale(1) }
+    }
+    @keyframes inner {
+      0%, 30.875% { opacity: 0; transform: scale(.53); stroke-dasharray: 0 1; stroke-dashoffset: -.5 }
+      32.355% { opacity: 1 }
+      35.5%, 100% { transform: scale(1); stroke-dasharray: 1 1; stroke-dashoffset: 0 }
+    }
+    @keyframes outer {
+      0%, 33.925% { opacity: 0; transform: scale(.8); stroke-dasharray: 0 1; stroke-dashoffset: -.5 }
+      35.74% { opacity: 1 }
+      39.6%, 100% { transform: scale(1); stroke-dasharray: 1 1; stroke-dashoffset: 0 }
+    }
+    @keyframes nod {
+      0%, 39.6%, 47.1%, 100% { transform: none }
+      43.35% { transform: rotate(11deg) }
     }
     @keyframes breathe {
       0%, 100% { transform: scaleY(.88) }
       50% { transform: scaleY(.844) }
     }
     @keyframes drift {
-      0%, 100% { opacity: .36; transform: translate(0,2px) }
-      50% { opacity: 1; transform: translate(4px,-6px) }
+      0% { opacity: 0; transform: translate(-2px,3px) scale(.6) }
+      2%, 94% { opacity: 0 }
+      16% { opacity: .95 }
+      52% { opacity: .88 }
+      100% { opacity: 0; transform: translate(24px,-45px) scale(1.15) }
     }
   </style>
 
@@ -93,8 +122,8 @@
       <circle cx="84" cy="51.5" r="2.1" fill="white"/>
     </g>
     <path id="paw" d="M65 98Q80 109 86 102Q95 104 88 113Q72 124 59 108"/>
-    <path id="outer" d="M101 9Q125 5 136 26"/>
-    <path id="inner" d="M105 20Q119 17 125 30"/>
+    <path id="outer" pathLength="1" d="M101 9Q125 5 136 26"/>
+    <path id="inner" pathLength="1" d="M105 20Q119 17 125 30"/>
     <circle id="dot" cx="112" cy="31" r="3" fill="currentColor" stroke="none"/>
     <ellipse id="ground" cx="77" cy="133" rx="53" ry="7" fill="#15325e" stroke="none"/>
   </defs>
@@ -131,13 +160,13 @@
   <g class="dino recovering" transform="translate(726 35) scale(.94872)">
     <use xlink:href="#ground" opacity=".13"/>
     <use xlink:href="#body"/>
-    <g class="peek">
+    <g class="nod">
       <use xlink:href="#head"/>
       <g class="blink"><use xlink:href="#eye"/></g>
-      <g color="#467ed7" fill="none" stroke="currentColor" stroke-width="4.7">
-        <use xlink:href="#outer"/>
-        <use xlink:href="#inner"/>
-        <use xlink:href="#dot"/>
+      <g class="signal" color="#467ed7" fill="none" stroke="currentColor" stroke-width="4.7">
+        <use class="outer" xlink:href="#outer"/>
+        <use class="inner" xlink:href="#inner"/>
+        <use class="seed" xlink:href="#dot"/>
       </g>
     </g>
     <use xlink:href="#paw"/>
@@ -149,12 +178,12 @@
       <g class="sleepy">
         <use xlink:href="#head"/>
         <path d="M75 57q7 6 13 0" fill="none" stroke-width="3"/>
-        <g class="snore">
-          <text x="108" y="30">z</text>
-          <text x="122" y="30">Z</text>
-        </g>
       </g>
       <use xlink:href="#paw"/>
+    </g>
+    <g class="snore">
+      <text x="121" y="56">Z</text>
+      <text x="121" y="56">Z</text>
     </g>
   </g>
   <g class="label">

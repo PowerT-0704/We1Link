@@ -7,11 +7,11 @@
 [![最新稳定版](https://img.shields.io/github/v/release/PowerT-0704/We1Link?style=flat-square&label=Stable&color=0c947e)](https://github.com/PowerT-0704/We1Link/releases/latest)
 [![累计下载](https://img.shields.io/github/downloads/PowerT-0704/We1Link/total?style=flat-square&label=Downloads&color=168d9a)](https://github.com/PowerT-0704/We1Link/releases)
 [![GitHub Stars](https://img.shields.io/github/stars/PowerT-0704/We1Link?style=flat-square&label=Stars&color=e3a03e)](https://github.com/PowerT-0704/We1Link/stargazers)
-[![Windows x64](https://img.shields.io/badge/Windows-x64-3976c1?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/tag/v1.2.9)
-[![v1.2.9 校验文件](https://img.shields.io/badge/v1.2.9-SHA--256-347f91?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/download/v1.2.9/We1Link-Setup-1.2.9.exe.sha256)
+[![Windows x64](https://img.shields.io/badge/Windows-x64-3976c1?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/tag/v1.3.4)
+[![v1.3.4 校验文件](https://img.shields.io/badge/v1.3.4-SHA--256-347f91?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/download/v1.3.4/We1Link-Setup-1.3.4.exe.sha256)
 [![MIT 许可](https://img.shields.io/badge/License-MIT-657a99?style=flat-square)](LICENSE)
 
-[**📥 下载 v1.2.9 · Windows x64**](https://github.com/PowerT-0704/We1Link/releases/download/v1.2.9/We1Link-Setup-1.2.9.exe)　·　[**版本更新**](CHANGELOG.md)　·　[**使用指南**](docs/usage.md)　·　[**开发路线**](Roadmap.md)　·　[**问题反馈**](https://github.com/PowerT-0704/We1Link/issues)　·　[**作者主页**](https://github.com/PowerT-0704)
+[**📥 下载 v1.3.4 · Windows x64**](https://github.com/PowerT-0704/We1Link/releases/download/v1.3.4/We1Link-Setup-1.3.4.exe)　·　[**版本更新**](CHANGELOG.md)　·　[**使用指南**](docs/usage.md)　·　[**开发路线**](Roadmap.md)　·　[**问题反馈**](https://github.com/PowerT-0704/We1Link/issues)　·　[**作者主页**](https://github.com/PowerT-0704)
 
 </div>
 
@@ -26,11 +26,19 @@
   <sub>玻璃拟态 · 霜白与夜雾　｜　页面截图使用模拟数据</sub>
 </p>
 
-> **[v1.2.9 · 智能切网与在线设备管理](https://github.com/PowerT-0704/We1Link/releases/tag/v1.2.9)**　支持宿舍有线与无线双向接续、免费校园网主动连接。首页可以恢复守护，也能查看在线设备、一次勾选多台并核实下线结果。
+## 🦖 [v1.3.4 · 灵动微光](https://github.com/PowerT-0704/We1Link/releases/tag/v1.3.4)
+
+断线恢复时，小恐龙会安静等候。确认重新在线后，头顶的信号从一个点长出两道弧，它再轻轻点头。夜间节能时，它会趴下睡觉。
+
+- **智能接续**　改善虚拟网卡影响下的原连接核验。拔线前可在「无线选项」查看[哪一个方向已就绪](docs/usage.md#handoff)。
+- **在线设备**　同一台电脑的两条认证记录可以分别显示为「本机有线」和「本机 Wi-Fi」。两条都受保护。
+- **四套主题**　优化玻璃拟态开始滚动时的流畅度。可在[交互动效](docs/usage.md#motion)中选择轻量、增强或关闭。
+
+> **从 v1.2.x 升级请留意**　首次进入 v1.3 系列时，「主动连接校园 Wi-Fi」和「智能切网接续」会统一开启一次，即使你之前关过。可在首页「连接偏好 → 无线选项」分别关闭，之后升级会保留选择。「启动后自动连接」和「断线自动重连」沿用原设置。
 
 ## 🚀 第一次连接
 
-1. **安装微连。** 下载 [We1Link-Setup-1.2.9.exe](https://github.com/PowerT-0704/We1Link/releases/download/v1.2.9/We1Link-Setup-1.2.9.exe)。安装包未签名，请先[核对 SHA-256](docs/usage.md#verify)。升级时请先从托盘退出旧版。
+1. **安装微连。** 下载 [We1Link-Setup-1.3.4.exe](https://github.com/PowerT-0704/We1Link/releases/download/v1.3.4/We1Link-Setup-1.3.4.exe)。安装包未签名，请先[核对 SHA-256](docs/usage.md#verify)。升级时请先从托盘退出旧版。
 2. **填写账号。** 首次使用需阅读隐私说明、选择[统计范围](docs/usage.md#privacy)并勾选参与在线守护统计，之后可在设置中退出。输入学号、校园网密码并选择宿舍运营商。也可直接粘贴带 `@ct`、`@cm` 或 `@cu` 的账号。只用免费网时，选择「仅使用免费校园网」。
 3. **接入校园网。** 插入宿舍网线或选择无线接入。宿舍 Wi-Fi 需先由 Windows 保存，开放的 `CDUTYB-WEB` 可以直接尝试连接。选择「保存并开始」，按首页提示点击「连接校园网」，首次使用宿舍网络时请核对并确认网络。
 
@@ -49,10 +57,10 @@
 
 ## 🖥️ 看看哪些设备还在线
 
-登录宿舍网后，在「连接概览」点击「查看在线设备」。微连通过校方认证页读取名单，显示 IP、MAC 和上线时间。可识别的本机连接会被锁定。需要校方页面时，点「进入校方管理页」。
+登录宿舍网后，在「连接概览」点击「查看在线设备」。微连通过校方认证页读取名单，显示 IP、MAC 和上线时间。能识别的本机连接都会锁定。即使其中一张网卡已断开，校方名单也可能暂时保留它的记录。需要校方页面时，点「进入校方管理页」。
 
 <p align="center">
-  <img src="docs/gallery/devices.webp" width="80%" alt="在线设备管理示例，本机受保护，可勾选多台其他设备" />
+  <img src="docs/gallery/device-connections.png" width="550" alt="在线设备管理示例，本机有线和 Wi-Fi 连接都受保护" />
   <br />
   <sub>演示数据 · 下线会中断所选设备的网络连接，请先确认设备归属</sub>
 </p>
@@ -71,14 +79,16 @@
 
 <sub>液态玻璃截图使用浅色背景展示透明区域。实际呈现取决于 Windows 版本和桌面背景。</sub>
 
-### 🦖 看小恐龙，知道网络怎么了
+### 🦖 读懂小恐龙的动作
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/gallery/dinosaur.webp" />
   <img src="docs/gallery/dinosaur.svg" width="100%" alt="小恐龙的四种状态，从左到右为正在连接、认证成功、恢复连接和夜间节能" />
 </picture>
 
-小恐龙默认使用「生动」，升级时保留已保存的选择。连接成功时，它会跳起来。断线恢复时，它会探头张望。偏爱安静的界面，可以在应用设置中把角色切换为「简约」「静态」或「关闭」。
+试着点一下小恐龙的头、肚子或尾巴。默认的「生动」模式会给出不同回应。暂停守护时，它会坐下眨眼、摆尾。
+
+在「应用设置」中，**角色表现**和**交互动效**可以分开调。想保留小恐龙又不想看粒子，可以保留「生动」，将「交互动效」设为「关闭」。[查看动效设置 →](docs/usage.md#motion)
 
 ## 🔐 账号与隐私
 

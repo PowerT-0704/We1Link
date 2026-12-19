@@ -29,7 +29,7 @@ const { SELF_SERVICE_URL } = require('../electron/device-view.cjs');
 test.after(() => interfaces.mock.restore());
 
 async function fixture(t, source, { mismatch = false, incomplete = false, readyAt = 0, retryReason = 'route',
-  preflightFailures = [] } = {}) {
+  preflightFailures = [], incompleteRenewal = false } = {}) {
   const target = source === wired ? wifi : wired;
   const rows = [structuredClone(peers[0]),session(source),structuredClone(peers[1])];
   const observer = {
@@ -84,7 +84,9 @@ async function fixture(t, source, { mismatch = false, incomplete = false, readyA
           assert.equal(options.captureDiagnostics,false);
           assert.ok(online);
           requests.push(row.type);
-          if (incomplete && requests.length === 1) return JSON.stringify({ result:'success' });
+          if ((incomplete && requests.length === 1) || (incompleteRenewal && requests.length === 2)) {
+            return JSON.stringify({ result:'success' });
+          }
           return JSON.stringify({ result:'success', userId:account, userIp:options.localAddress,
             userMac:mismatch ? mac(target) : mac(row), ballInfo:JSON.stringify([{
               id:'onlinedevice', type:'deviceNum', value:String(rows.length),
@@ -347,8 +349,18 @@ test('rechecking the wired preflight on a later guard observation recovers only 
   assert.deepEqual(f.rows,[...peers,session(wifi)]);
 });
 
+test('one delayed overview read recovers a missing device card during renewal', async t => {
+  const f = await fixture(t,wired,{incompleteRenewal:true});
+  await f.advance(31*60000);
+  assert.equal(f.requests.length,3);
+  assert.equal(f.enrollments.length,2);
+  assert.equal(f.journal.filter(e => e.code==='preflight-ok').length,2);
+  assert.equal(f.journal.filter(e => e.code==='preflight-failed').length,0);
+  assert.equal(f.writes.length+f.logins.length,0);
+});
+
 test('repeated preflight timeouts are bounded and revoked proofs never get short retries', async t => {
-  for (const reason of ['read-timeout','expired','identity','peers','route-mismatch','incomplete']) {
+  for (const reason of ['read-timeout','expired','identity','peers','route-mismatch','route-bind','incomplete']) {
     const f = await fixture(t,wired,{preflightFailures:Array(4).fill(reason)});
     await f.advance(300000);
     assert.equal(f.enrollments.length,reason === 'read-timeout' ? 3 : 1,reason);
