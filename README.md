@@ -2,20 +2,97 @@
 
 <img src="docs/gallery/we1link.webp" width="100%" alt="微连 We1Link · 在宜宾，宜起连" />
 
-**成都理工大学宜宾校区 · Windows 校园网助手**
+**🦖 成都理工大学宜宾校区 · Windows 校园网与校园生活助手**
 
 [![最新稳定版](https://img.shields.io/github/v/release/PowerT-0704/We1Link?style=flat-square&label=Stable&color=0c947e)](https://github.com/PowerT-0704/We1Link/releases/latest)
 [![累计下载](https://img.shields.io/github/downloads/PowerT-0704/We1Link/total?style=flat-square&label=Downloads&color=168d9a)](https://github.com/PowerT-0704/We1Link/releases)
 [![GitHub Stars](https://img.shields.io/github/stars/PowerT-0704/We1Link?style=flat-square&label=Stars&color=e3a03e)](https://github.com/PowerT-0704/We1Link/stargazers)
-[![Windows x64](https://img.shields.io/badge/Windows-x64-3976c1?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/tag/v1.3.4)
-[![v1.3.4 校验文件](https://img.shields.io/badge/v1.3.4-SHA--256-347f91?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/download/v1.3.4/We1Link-Setup-1.3.4.exe.sha256)
+[![Windows x64](https://img.shields.io/badge/Windows-x64-3976c1?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.0)
+[![v1.5.0 校验文件](https://img.shields.io/badge/v1.5.0-SHA--256-347f91?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.0/We1Link-Setup-1.5.0.exe.sha256)
 [![MIT 许可](https://img.shields.io/badge/License-MIT-657a99?style=flat-square)](LICENSE)
 
-[**📥 下载 v1.3.4 · Windows x64**](https://github.com/PowerT-0704/We1Link/releases/download/v1.3.4/We1Link-Setup-1.3.4.exe)　·　[**版本更新**](CHANGELOG.md)　·　[**使用指南**](docs/usage.md)　·　[**开发路线**](Roadmap.md)　·　[**问题反馈**](https://github.com/PowerT-0704/We1Link/issues)　·　[**作者主页**](https://github.com/PowerT-0704)
+[**📥 下载 v1.5.0 · Windows x64**](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.0/We1Link-Setup-1.5.0.exe)　·　[**🎉 更新亮点**](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.0)　·　[**📖 使用指南**](docs/usage.md)　·　[**开发路线**](Roadmap.md)　·　[**💌 问题反馈**](https://github.com/PowerT-0704/We1Link/issues)　·　[**作者主页**](https://github.com/PowerT-0704)
 
 </div>
 
-拔掉宿舍网线，微连可以接上 `WIFI-STU`。到了教学楼，用同一个账号连免费校园网，运营商后缀自动省去。回寝室再插上网线，微连会先检查有线是否已经登录。
+## 🦖 [v1.5.0 · 智慧教务](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.0)　小恐龙陪你过期末啦！(｡･ω･｡)ﾉ♡
+
+**「明天有早八吗？」「高数坐几号？」「现在大晴天，下午带不带伞呀？」**
+
+以前，微连在寝室帮你连校园网。现在，展开侧栏的 **「校园服务」**，小恐龙还会陪你看课表、找考场，顺便惦记一下你下课那会儿的天气 🌤️
+
+> 📦 **来装微连的同学**　请下载 [Windows x64 安装程序](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.0/We1Link-Setup-1.5.0.exe) 和 [校验文件](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.0/We1Link-Setup-1.5.0.exe.sha256)。GitHub 自动生成的 Source code 压缩包不含教务拉取源码，完整功能请使用安装版
+
+### 📚 早八在哪儿？让我再看一眼 (つω－)｡oO
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/campus-week-dark.png" />
+    <img src="docs/gallery/campus-week.png" width="100%" alt="微连个人课表，七列展示整周课程，周六是今天所以保留完整列宽，空周日收窄" />
+  </picture>
+  <br />
+  <sub>🌸 浅色页面展示樱花粉 · 🌙 深色页面展示香芋紫　·　以下课表、考试和天气截图均为模拟数据</sub>
+</p>
+
+- 📅 **一周摊开看**　每次打开都回到本周，今天整列亮起来。点周次就能挑选教学周，2026–2027 学年第一学期的 20 周刚好排成 5 列 × 4 行
+- 🕗 **五个时段 / 十个小节**　两种排法随你切。每小节 45 分钟，连堂中间那 5 分钟的快乐，也给你算进去啦 ( •̀ᴗ•́ )و
+- 📍 **抬眼找教室，点开看详情**　课名、地点留在卡片上，点开能看老师、分节时间和学校提供的学分学时。周末有课就留足位置，窗口缩小时星期和日期分两行排
+
+[🔎 看看课间还剩几分钟](docs/gallery/campus-class.png)　·　[🪟 看看周末有课的小窗口](docs/gallery/campus-week-small.png)　·　[📖 登录与同步设置](docs/usage.md#academic)
+
+### 📝 「我记得是 12 号座啊？！」Σ(°△°〣)
+
+看下面这场模拟考试，时间从 **08:30** 改到了 **09:00**，考场换了，座位也从 **12** 变成了 **08**。多看一眼，少跑一趟 🏃💨
+
+| [![考试安排，下一场考试的倒计时和座位号 08 并排](docs/gallery/campus-exams.png)](docs/gallery/campus-exams.png) | [![考试变动，左列为上次记录，右列为最新时间、考场和座位号](docs/gallery/campus-exam-changes.png)](docs/gallery/campus-exam-changes.png) |
+| :---: | :---: |
+| ⏳ 还剩多久、坐几号，一眼看清 | 🪑 哪里变了，两列对着看 |
+
+每次进入「考试安排」都会尝试核对最新场次，哪怕你暂停了定时同步。变动提示会等你点 **「我知道了」** 才收起，之后还能点「查看变动」复看。每次进来还有一句随机加油话 🍀
+
+> 🐾 座位号我帮你记着，知识点就拜托你啦！考前请再核对学校「砚湖易办」的最新安排，尤其留意离线和待核实提示
+
+### ☂️ 现在没下雨，为什么还让我带伞呀？
+
+![翠屏区当前多云，微连提醒宜宾校区 18 时前后可能有雨](docs/gallery/campus-weather.png)
+
+假如下午 **14:30** 开始连上两段课，**18:00** 才下课。此刻翠屏区多云，可宜宾校区预报傍晚有雨。微连从 **13:45** 就能提醒你啦 (っ˘ω˘ς )
+
+| 什么时候 | 点开天气，听听小恐龙怎么说 |
+| :--- | :--- |
+| 🎒 准备出门 | 下午出门，顺手捎把伞吧 |
+| 📖 已经在教室里，返程可能有雨 | 下课别把伞落在教室啦 |
+| 🌧️ 下课时校区正在下雨 | 下课啦，出门把伞撑好，慢慢走 |
+
+- 🧥 **气温比昨天高，怎么感觉更冷了？**　有同地点、昨天相近时刻的实况时，微连会把气温和体感分开比。穿衣建议优先看体感，也会留意早凉午暖和晚归降温
+- 🌦️ **今天几度，明天会下雨吗？**　看今日高低温、前后各 24 小时的实况与预报。[逐日天气](docs/gallery/campus-daily.png)默认展示前 3 天、今天和后 3 天，前后各可翻 7 天。历史实况逐日积累，缺哪天就留哪天，不拿预报冒充实况
+- 🏫 **校区天气跟着课走**　课前 45 分钟到课后 30 分钟，出门、换课、返程都看宜宾校区。当前周课表超过 24 小时未成功核实，就先用普通天气提醒。首页只放一句，点开看原因，不弹窗催你
+
+[🌈 看看天气怎么设置](docs/usage.md#weather)　·　[🗓️ 查看完整更新记录](CHANGELOG.md)
+
+## 🚀 第一次连接
+
+1. **📥 安装微连**　下载 [We1Link-Setup-1.5.0.exe](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.0/We1Link-Setup-1.5.0.exe)。安装包未签名，请先[核对 SHA-256](docs/usage.md#verify)。升级时请先从托盘退出旧版
+2. **👤 填写校园网账号**　首次使用需阅读隐私说明、选择[统计范围](docs/usage.md#privacy)并勾选参与在线守护统计，之后可在设置中退出。输入学号、校园网密码并选择宿舍运营商。也可直接粘贴带 `@ct`、`@cm` 或 `@cu` 的账号。只用免费网时，选择「仅使用免费校园网」
+3. **📶 接入校园网**　插入宿舍网线或选择无线接入。宿舍 Wi-Fi 需先由 Windows 保存，开放的 `CDUTYB-WEB` 可以直接尝试连接。选择「保存并开始」，按首页提示点击「连接校园网」，首次使用宿舍网络时请核对并确认网络
+4. **🎓 想看课表？**　打开「校园服务 → 个人课表」或「考试安排」，用学号和教务密码登录。校园网和教务分开登录，校方要求验证时按页面提示完成即可
+
+> 想在开机后自动联网？先在前台成功连接一次，再打开「开机自启动」和「启动后自动连接」。[查看设置步骤与常见问题 →](docs/usage.md#auto)
+
+> 🛜 **从 v1.2.x 升级**　首次升级到 v1.3 或更高版本时，「主动连接校园 Wi-Fi」和「智能切网接续」会统一开启一次。可在「连接偏好 → 无线选项」分别关闭，之后升级会保留选择
+
+## 📡 教学楼和寝室来回跑，校园网交给我啦
+
+拔掉宿舍网线，微连可以接上 `WIFI-STU`。到了教学楼，用同一个账号连免费校园网，运营商后缀自动省去。回寝室再插上网线，微连会先检查有线是否已经登录
+
+| 使用场景 | 微连能做什么 |
+| :--- | :--- |
+| 🔌 在寝室拔网线 | 在「自动」模式下开启[主动连接](docs/usage.md#wifi)，断开网线后立即查找校园 Wi-Fi。宿舍有线与 `WIFI-STU` 互切遇到设备满额时，[智能切网接续](docs/usage.md#handoff)仅尝试释放唯一匹配的本机原连接 |
+| 📶 去教学楼上课 | 「无线守护」会开启主动连接。可选「宿舍优先」「仅宿舍」「仅免费」。纯学号只用免费网。已有私人热点连接时，微连会保留它 |
+| 🛡️ 临时断网 | 确认离线后尝试重连。主动注销或暂停后停止自动重连。想继续守护，在首页点击「恢复守护」 |
+| 👤 切换账号 | 保存多个账号、指定启动账号、隐藏学号。可用 Windows 系统加密保存密码，也可仅在本次运行使用 |
+| 💬 查看校园消息 | 学校和开发者公告按来源分组，消息中心标出未读篇数。也可以在这里留言并查看回复 |
+| 🌙 夜间断网 | 进入夜间节能后降低检查频率，网卡状态变化时重新检测。平时也可开启效率模式，最小化到托盘时释放界面占用的内存 |
 
 <p align="center">
   <picture>
@@ -26,38 +103,9 @@
   <sub>玻璃拟态 · 霜白与夜雾　｜　页面截图使用模拟数据</sub>
 </p>
 
-## 🦖 [v1.3.4 · 灵动微光](https://github.com/PowerT-0704/We1Link/releases/tag/v1.3.4)
-
-断线恢复时，小恐龙会安静等候。确认重新在线后，头顶的信号从一个点长出两道弧，它再轻轻点头。夜间节能时，它会趴下睡觉。
-
-- **智能接续**　改善虚拟网卡影响下的原连接核验。拔线前可在「无线选项」查看[哪一个方向已就绪](docs/usage.md#handoff)。
-- **在线设备**　同一台电脑的两条认证记录可以分别显示为「本机有线」和「本机 Wi-Fi」。两条都受保护。
-- **四套主题**　优化玻璃拟态开始滚动时的流畅度。可在[交互动效](docs/usage.md#motion)中选择轻量、增强或关闭。
-
-> **从 v1.2.x 升级请留意**　首次进入 v1.3 系列时，「主动连接校园 Wi-Fi」和「智能切网接续」会统一开启一次，即使你之前关过。可在首页「连接偏好 → 无线选项」分别关闭，之后升级会保留选择。「启动后自动连接」和「断线自动重连」沿用原设置。
-
-## 🚀 第一次连接
-
-1. **安装微连。** 下载 [We1Link-Setup-1.3.4.exe](https://github.com/PowerT-0704/We1Link/releases/download/v1.3.4/We1Link-Setup-1.3.4.exe)。安装包未签名，请先[核对 SHA-256](docs/usage.md#verify)。升级时请先从托盘退出旧版。
-2. **填写账号。** 首次使用需阅读隐私说明、选择[统计范围](docs/usage.md#privacy)并勾选参与在线守护统计，之后可在设置中退出。输入学号、校园网密码并选择宿舍运营商。也可直接粘贴带 `@ct`、`@cm` 或 `@cu` 的账号。只用免费网时，选择「仅使用免费校园网」。
-3. **接入校园网。** 插入宿舍网线或选择无线接入。宿舍 Wi-Fi 需先由 Windows 保存，开放的 `CDUTYB-WEB` 可以直接尝试连接。选择「保存并开始」，按首页提示点击「连接校园网」，首次使用宿舍网络时请核对并确认网络。
-
-> 想在开机后自动联网？先在前台成功连接一次，再打开「开机自启动」和「启动后自动连接」。[查看设置步骤与常见问题 →](docs/usage.md#auto)
-
-## ✨ 从早课到晚自习
-
-| 使用场景 | 微连能做什么 |
-| :--- | :--- |
-| 🔌 在寝室拔网线 | 在「自动」模式下开启[主动连接](docs/usage.md#wifi)，断开网线后立即查找校园 Wi-Fi。宿舍有线与 `WIFI-STU` 互切遇到设备满额时，[智能切网接续](docs/usage.md#handoff)仅尝试释放唯一匹配的本机原连接。 |
-| 📶 去教学楼上课 | 「无线守护」会开启主动连接。可选「宿舍优先」「仅宿舍」「仅免费」。纯学号只用免费网。已有私人热点连接时，微连会保留它。 |
-| 🛡️ 临时断网 | 确认离线后尝试重连。主动注销或暂停后停止自动重连。想继续守护，在首页点击「恢复守护」。 |
-| 👤 切换账号 | 保存多个账号、指定启动账号、隐藏学号。可用 Windows 系统加密保存密码，也可仅在本次运行使用。 |
-| 💬 查看校园消息 | 学校和开发者公告按来源分组，消息中心标出未读篇数。也可以在这里留言并查看回复。 |
-| 🌙 夜间断网 | 进入夜间节能后降低检查频率，网卡状态变化时重新检测。平时也可开启效率模式，最小化到托盘时释放界面占用的内存。 |
-
 ## 🖥️ 看看哪些设备还在线
 
-登录宿舍网后，在「连接概览」点击「查看在线设备」。微连通过校方认证页读取名单，显示 IP、MAC 和上线时间。能识别的本机连接都会锁定。即使其中一张网卡已断开，校方名单也可能暂时保留它的记录。需要校方页面时，点「进入校方管理页」。
+登录宿舍网后，在「连接概览」点击「查看在线设备」。微连通过校方认证页读取名单，显示 IP、MAC 和上线时间。能识别的本机连接都会锁定。即使其中一张网卡已断开，校方名单也可能暂时保留它的记录。需要校方页面时，点「进入校方管理页」
 
 <p align="center">
   <img src="docs/gallery/device-connections.png" width="550" alt="在线设备管理示例，本机有线和 Wi-Fi 连接都受保护" />
@@ -69,7 +117,7 @@
 
 ## 🎨 四套外观，选你喜欢的那一套
 
-在「应用设置 → 界面外观」里切换主题和配色。新安装和原经典主题默认使用新拟态。新拟态、现代渐变和玻璃拟态分别记住浅色、深色或跟随系统的选择。点击缩略图可查看大图。
+在「应用设置 → 界面外观」里切换主题和配色。新安装和原经典主题默认使用新拟态。新拟态、现代渐变和玻璃拟态分别记住浅色、深色或跟随系统的选择。点击缩略图可查看大图
 
 | [![新拟态雾霾蓝](docs/gallery/neumorphic-light.webp)](docs/gallery/neumorphic-light.webp) | [![玻璃拟态夜景](docs/gallery/glass-dark.webp)](docs/gallery/glass-dark.webp) |
 | :---: | :---: |
@@ -77,7 +125,13 @@
 | [![现代渐变深色主题](docs/gallery/gradient-dark.webp)](docs/gallery/gradient-dark.webp) | [![液态玻璃主题](docs/gallery/liquid-light.webp)](docs/gallery/liquid-light.webp) |
 | **现代渐变 · 深色**<br>江面与双塔桥，也可以切换到[浅色](docs/gallery/gradient-light.webp) | **液态玻璃 · 冰川银蓝**<br>侧栏和顶栏透出桌面底色 |
 
-<sub>液态玻璃截图使用浅色背景展示透明区域。实际呈现取决于 Windows 版本和桌面背景。</sub>
+<sub>液态玻璃截图使用浅色背景展示透明区域。实际呈现取决于 Windows 版本和桌面背景</sub>
+
+### ✨ 让微连多一点你的样子 (๑˃̵ᴗ˂̵)و
+
+- 🖼️ 在「网络管理」点头像就能选图、裁剪或恢复默认。鼠标划过账号卡片，卡面会跟着轻轻转动，柔光也会跟过来
+- 💌 侧栏的校园寄语可以随机、固定，或者自己写两行。比如「今天的任务是考完」和「然后去吃顿好的！」🍜
+- 🎛️ 交互动效默认「增强」，旧版「轻量」升级时会调为增强一次。喜欢安静就改回去，之后会记住你的选择。原来关闭的保持关闭，系统和应用的减少动态效果优先
 
 ### 🦖 读懂小恐龙的动作
 
@@ -86,19 +140,24 @@
   <img src="docs/gallery/dinosaur.svg" width="100%" alt="小恐龙的四种状态，从左到右为正在连接、认证成功、恢复连接和夜间节能" />
 </picture>
 
-试着点一下小恐龙的头、肚子或尾巴。默认的「生动」模式会给出不同回应。暂停守护时，它会坐下眨眼、摆尾。
+试着点一下小恐龙的头、肚子或尾巴。默认的「生动」模式会给出不同回应。暂停守护时，它会坐下眨眼、摆尾
 
 在「应用设置」中，**角色表现**和**交互动效**可以分开调。想保留小恐龙又不想看粒子，可以保留「生动」，将「交互动效」设为「关闭」。[查看动效设置 →](docs/usage.md#motion)
 
 ## 🔐 账号与隐私
 
-- **校园网认证**　账号和密码用于校方认证。校方门户使用 HTTP，只在确认接入可信校园网后提交。学号和已记住的网络保存在本机。
-- **在线守护统计**　参与后，在已核实的校园网连接上按[所选范围](docs/usage.md#privacy)约每两分钟向 `w3f7.cn` 发送一次随机安装标识。服务端可见请求 IP。在「应用设置 → 隐私与统计」退出后停止上报，校园网认证仍可使用。查询在线人数和读取公告仍会访问服务。
-- **反馈问题**　可在消息中心留言，或在 [Issues](https://github.com/PowerT-0704/We1Link/issues) 描述问题。请先遮挡姓名、学号、地址和会话信息，勿上传密码、原始抓包或未经检查的诊断文件。
+- **教务登录**　默认勾选「记住登录信息并自动续期」，登录信息及课表、考试记录在本机加密保存。共用电脑请取消勾选，用完选「退出教务并清除记录」。仅取消记住，已同步的课表和考试仍可查看
+- **天气提醒**　天气默认开启，无需设备定位。查看天气时读取所选地点和宜宾校区的天气，课表联动在本机完成，天气请求不带账号、课表或安装标识。可在「应用设置 → 宜宾天气」关闭
 
-## 🛠️ 在本机运行
+- **校园网认证**　账号和密码用于校方认证。校方门户使用 HTTP，只在确认接入可信校园网后提交。学号和已记住的网络保存在本机
+- **在线守护统计**　参与后，在已核实的校园网连接上按[所选范围](docs/usage.md#privacy)约每两分钟向 `w3f7.cn` 发送一次随机安装标识。服务端可见请求 IP。在「应用设置 → 隐私与统计」退出后停止上报，校园网认证仍可使用。查询在线人数和读取公告仍会访问服务
+- **反馈问题**　可在消息中心留言，或在 [Issues](https://github.com/PowerT-0704/We1Link/issues) 描述问题。请先遮挡姓名、学号、地址和会话信息，勿上传密码、原始抓包或未经检查的诊断文件
 
-使用 Windows x64、Node.js 24、npm 和系统 .NET Framework 4 的 C# 编译器。项目使用 Electron、React、TypeScript 和 Vite。
+## 🛠️ 在本机运行公开源码
+
+> 下面的构建命令适用于仓库中的 **v1.3.4 客户端代码**。v1.5.0 在这里更新使用文档和示例图，未同步新版客户端实现、教务拉取源码或后台源码。自行构建不会得到与 v1.5.0 安装包相同的功能
+
+使用 Windows x64、Node.js 24、npm 和系统 .NET Framework 4 的 C# 编译器。项目使用 Electron、React、TypeScript 和 Vite
 
 ```powershell
 git clone https://github.com/PowerT-0704/We1Link.git
@@ -108,9 +167,9 @@ npm run build -- --preview
 .\node_modules\.bin\electron.cmd scripts/preview-window.cjs --review
 ```
 
-隔离预览使用模拟数据，不连接校园网。按 **F7** 切换外观、**F8** 切换账号状态、**F9** 体验小恐龙的不同动作。
+隔离预览使用模拟数据，不连接校园网。按 **F7** 切换外观、**F8** 切换账号状态、**F9** 体验小恐龙的不同动作
 
-将最后一条命令的 `--review` 换成 `--notices` 可预览公告。按 **F6** 模拟两类公告，按 **F10** 在窗口最小化后模拟通知。示例横幅仅在预览环境中显示。
+将最后一条命令的 `--review` 换成 `--notices` 可预览公告。按 **F6** 模拟两类公告，按 **F10** 在窗口最小化后模拟通知。示例横幅仅在预览环境中显示
 
 <details>
 <summary><strong>展开查看测试与 Windows 打包命令</strong></summary>
@@ -125,7 +184,7 @@ npm run test:desktop
 Remove-Item Env:WE1LINK_CHECK_ASAR
 ```
 
-打包结果位于 `release/`。校验脚本使用 electron-builder 的本地 7za 缓存，比对安装包内的客户端模块与许可，并写出 SHA-256 文件。桌面测试使用临时目录和模拟网络。首次安装、开机自启与真实校园网登录仍需在相应环境中验证。
+打包结果位于 `release/`。校验脚本使用 electron-builder 的本地 7za 缓存，比对安装包内的客户端模块与许可，并写出 SHA-256 文件。桌面测试使用临时目录和模拟网络。首次安装、开机自启与真实校园网登录仍需在相应环境中验证
 
 </details>
 
@@ -144,17 +203,17 @@ Remove-Item Env:WE1LINK_CHECK_ASAR
 
 ## ❤️ 感谢贡献者
 
-感谢每一位在宿舍、教室和图书馆里帮忙验证网络、反馈问题和改进微连的同学。
+谢谢每一位在宿舍拔网线、在教室对课表、在期末周还抽空来报 Bug 的同学！祝你复习时画的重点，和老师出题时画的重点，来一场双向奔赴 🥹🫶
 
 <a href="https://github.com/PowerT-0704/We1Link/graphs/contributors"><img src="https://contrib.rocks/image?repo=PowerT-0704/We1Link" alt="微连代码贡献者" /></a>
 
-<sub>头像由 <a href="https://contrib.rocks">contrib.rocks</a> 根据 GitHub 贡献记录更新。<a href="https://github.com/PowerT-0704/We1Link/graphs/contributors">查看完整列表</a></sub>
+<sub>头像由 <a href="https://contrib.rocks">contrib.rocks</a> 根据 GitHub 贡献记录更新<a href="https://github.com/PowerT-0704/We1Link/graphs/contributors">查看完整列表</a></sub>
 
 ## 📄 作者与许可
 
-微连 We1Link 的作者与维护者是 [PowerT0704](https://github.com/PowerT-0704)。项目采用 [MIT License](LICENSE)，详见[版权声明](assets/licenses/Campus-Link-LICENSE.txt)和[第三方许可及来源](assets/licenses/README.md)。
+微连 We1Link 的作者与维护者是 [PowerT0704](https://github.com/PowerT-0704)。项目采用 [MIT License](LICENSE)，详见[版权声明](assets/licenses/Campus-Link-LICENSE.txt)和[第三方许可及来源](assets/licenses/README.md)
 
-微连是独立开发的校园网辅助工具，与学校及网络服务商无官方隶属关系。账号、计费与设备数量限制由校方系统管理。
+微连是独立开发的校园网与校园生活助手，与学校及网络服务商无官方隶属关系。账号、计费与设备数量限制由校方系统管理
 
 ---
 
