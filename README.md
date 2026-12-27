@@ -7,19 +7,55 @@
 [![最新稳定版](https://img.shields.io/github/v/release/PowerT-0704/We1Link?style=flat-square&label=Stable&color=0c947e)](https://github.com/PowerT-0704/We1Link/releases/latest)
 [![累计下载](https://img.shields.io/github/downloads/PowerT-0704/We1Link/total?style=flat-square&label=Downloads&color=168d9a)](https://github.com/PowerT-0704/We1Link/releases)
 [![GitHub Stars](https://img.shields.io/github/stars/PowerT-0704/We1Link?style=flat-square&label=Stars&color=e3a03e)](https://github.com/PowerT-0704/We1Link/stargazers)
-[![Windows x64](https://img.shields.io/badge/Windows-x64-3976c1?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.3)
-[![v1.5.3 校验文件](https://img.shields.io/badge/v1.5.3-SHA--256-347f91?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.3/We1Link-Setup-1.5.3.exe.sha256)
+[![Windows x64](https://img.shields.io/badge/Windows-x64-3976c1?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.4)
+[![v1.5.4 校验文件](https://img.shields.io/badge/v1.5.4-SHA--256-347f91?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.4/We1Link-Setup-1.5.4.exe.sha256)
 [![MIT 许可](https://img.shields.io/badge/License-MIT-657a99?style=flat-square)](LICENSE)
 
-[**📥 下载 v1.5.3 · Windows x64**](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.3/We1Link-Setup-1.5.3.exe)　·　[**🎉 更新亮点**](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.3)　·　[**📖 使用指南**](docs/usage.md)　·　[**开发路线**](Roadmap.md)　·　[**💌 问题反馈**](https://github.com/PowerT-0704/We1Link/issues)　·　[**作者主页**](https://github.com/PowerT-0704)
+[**📥 下载 v1.5.4 · Windows x64**](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.4/We1Link-Setup-1.5.4.exe)　·　[**🎉 更新亮点**](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.4)　·　[**📖 使用指南**](docs/usage.md)　·　[**开发路线**](Roadmap.md)　·　[**💌 问题反馈**](https://github.com/PowerT-0704/We1Link/issues)　·　[**作者主页**](https://github.com/PowerT-0704)
 
 </div>
 
-## 🦖 [v1.5.3 · 桌面课表](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.3)　Win+D，早八在哪儿？
+## 🦖 [v1.5.4 · 初次见面呀！](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.4)
+
+**「咦，我刚刚是不是输过学号了？」**　这回小恐龙帮你把学号带到下一页啦！(｡･ω･｡)ﾉ♡
+
+首次打开微连，选好外观、填好校园网账号，点 **「保存并继续」** 就能接着登录砚湖易办。学号可以改，运营商后缀会自动去掉。**两套密码分开填、分开记**。赶着上课？选「稍后登录」，等有空再到「校园服务」里同步就好 🎒
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/gallery/setup-campus.webp" width="100%" alt="首次设置第二步，左边选择外观和头像，右边设置校园网账号" /></td>
+    <td width="50%" valign="top"><img src="docs/gallery/setup-school.webp" width="100%" alt="砚湖易办已带入示例学号，教务密码留空，可选择稍后登录" /></td>
+  </tr>
+  <tr>
+    <td>🖼️ <b>头像也一起选吧</b><br>拖动、缩放，裁一张喜欢的照片。只在这台电脑上用</td>
+    <td>🎓 <b>教务可以晚点再登</b><br>已保存的校园网设置会保留，升级也不用重填已有账号</td>
+  </tr>
+</table>
+
+### 🫧 课表到了，要放到桌面上吗？
+
+等本机有了可用的课表，微连会在前台问你一次。**新装默认关闭，升级带入原来的选择**。想试试就预览样式、选好整周或今日，再开启显示。点「暂不设置」或按 Esc，原来的安排照旧，以后也不会反复弹窗。
+
+### 🌸 主窗口用蓝色，桌面想要粉色？
+
+这次可以都要啦！(๑˃̵ᴗ˂̵)و　桌面新拟态默认跟随微连。切到 **「独立配色」**，就能单选雾霾蓝、樱花粉或香芋紫。明暗仍跟随微连保存的新拟态偏好。
+
+<table>
+  <tr>
+    <td width="41%" valign="top"><img src="docs/gallery/desktop-palette.webp" width="100%" alt="桌面课表首次设置，新拟态选择独立樱花粉、整周和锁定" /></td>
+    <td width="59%" valign="top"><img src="docs/gallery/desktop-colors.webp" width="100%" alt="材质与性能中，桌面新拟态独立使用樱花粉，明暗沿用微连偏好" /></td>
+  </tr>
+  <tr>
+    <td>🪟 首次设置里选好就能开</td>
+    <td>🎨 以后在「材质与性能」里随时换</td>
+  </tr>
+</table>
+
+<sub>截图使用示例资料。查看 [头像裁剪](docs/gallery/setup-avatar.webp) · [清透玻璃初设](docs/gallery/desktop-first.webp) · [首次设置指南](docs/usage.md#first-run) · [1.5.X 收尾记录](Roadmap.md#verification-154)</sub>
+
+## 🪟 Win+D，早八在哪儿？
 
 **「刚看过，在甲楼！」**　「甲楼几零几？」　「……等一下，我再打开看看。」Σ(っ °Д °;)っ
-
-这次小恐龙把课表搬到桌面啦！(｡･ω･｡)ﾉ♡
 
 在 **校园服务 → 个人课表 → 桌面课表** 打开 **「在桌面上显示」**，按 <kbd>Win</kbd> + <kbd>D</kbd> 就能看。微连留在托盘里就行，不用另外装插件 🎒
 
@@ -47,11 +83,11 @@
 - **📅 偷看一眼下周**　点周数两侧的箭头，点中间的周数回到「跟随本周」。桌面翻周，主窗口还留在刚才那一周
 - **🔒 给桌面图标让个路**　拖动日期摆好位置，点锁。切周和解锁照常用，其余区域可以直接点到下方的图标
 - **🌤️ 周末有安排才展开**　默认周一到周五。看左图，周六有一场高数，翻到下一周就又是五列啦！想给周末留个位置也能手动常驻
-- **🎨 给壁纸留点空间**　清透玻璃可调底色、透明度和字色。新拟态记得你在微连选的配色和明暗偏好。两款都能直接截图，分享前记得遮好行程 ฅ(•ω•)ฅ
+- **🎨 给壁纸留点空间**　清透玻璃可调底色、透明度和字色。新拟态可以跟随微连，也能单独选色。两款都能直接截图，分享前记得遮好行程 ฅ(•ω•)ฅ
 
-[🪟 周视图、今日视图与锁定](docs/usage.md#desktop)　·　[🎛️ 材质和全屏设置](docs/gallery/desktop-optics.png)　·　[🧪 这版测了什么](Roadmap.md#verification-153)
+[🪟 周视图、今日视图与锁定](docs/usage.md#desktop)　·　[🎛️ 材质和全屏设置](docs/gallery/desktop-optics.png)　·　[🧪 这版测了什么](Roadmap.md#verification-154)
 
-> 📦 **来装微连的同学**　下载 [Windows x64 安装程序](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.3/We1Link-Setup-1.5.3.exe) 和 [校验文件](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.3/We1Link-Setup-1.5.3.exe.sha256)。安装包未签名，升级前请从托盘退出旧版。GitHub 自动生成的 Source code 压缩包不含教务拉取源码，请使用安装版体验完整功能
+> 📦 **来装微连的同学**　下载 [Windows x64 安装程序](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.4/We1Link-Setup-1.5.4.exe) 和 [校验文件](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.4/We1Link-Setup-1.5.4.exe.sha256)。安装包未签名，升级前请从托盘退出旧版。GitHub 自动生成的 Source code 压缩包不含教务拉取源码，请使用安装版体验完整功能
 
 ### 📝 考试也来课表里报到啦！( •̀ᴗ•́ )و
 
@@ -107,10 +143,10 @@
 
 ## 🚀 第一次连接
 
-1. **📥 安装微连**　下载 [We1Link-Setup-1.5.3.exe](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.3/We1Link-Setup-1.5.3.exe)。安装包未签名，请先[核对 SHA-256](docs/usage.md#verify)。升级时请先从托盘退出旧版
+1. **📥 安装微连**　下载 [We1Link-Setup-1.5.4.exe](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.4/We1Link-Setup-1.5.4.exe)。安装包未签名，请先[核对 SHA-256](docs/usage.md#verify)。升级时请先从托盘退出旧版
 2. **👤 填写校园网账号**　首次使用需阅读隐私说明、选择[统计范围](docs/usage.md#privacy)并勾选参与在线守护统计，之后可在设置中退出。输入学号、校园网密码并选择宿舍运营商。也可直接粘贴带 `@ct`、`@cm` 或 `@cu` 的账号。只用免费网时，选择「仅使用免费校园网」
-3. **📶 接入校园网**　插入宿舍网线或选择无线接入。宿舍 Wi-Fi 需先由 Windows 保存，开放的 `CDUTYB-WEB` 可以直接尝试连接。选择「保存并开始」，按首页提示点击「连接校园网」，首次使用宿舍网络时请核对并确认网络
-4. **🎓 想看课表？**　打开「校园服务 → 个人课表」或「考试安排」，用学号和教务密码登录。校园网和教务分开登录，校方要求验证时按页面提示完成即可
+3. **🦖 接着设置教务**　外观下方可选本机头像。点「保存并继续」，用教务密码登录砚湖易办。校方要求验证时按提示完成。暂时没网就点「稍后登录」，联网后到「校园服务 → 个人课表」补上
+4. **📶 接入校园网**　插入宿舍网线或选择无线接入。宿舍 Wi-Fi 需先由 Windows 保存，开放的 `CDUTYB-WEB` 可以直接尝试连接。按首页提示点击「连接校园网」，首次使用宿舍网络时请核对并确认网络
 
 > 想在开机后自动联网？先在前台成功连接一次，再打开「开机自启动」和「启动后自动连接」。[查看设置步骤与常见问题 →](docs/usage.md#auto)
 
@@ -166,7 +202,7 @@
 
 ### ✨ 让微连多一点你的样子 (๑˃̵ᴗ˂̵)و
 
-- 🖼️ 在「网络管理」点头像就能选图、裁剪或恢复默认。鼠标划过账号卡片，卡面会跟着轻轻转动，柔光也会跟过来
+- 🖼️ 首次设置就能选头像。在「网络管理」点头像也能更换、裁剪或恢复默认。鼠标划过账号卡片，卡面会跟着轻轻转动，柔光也会跟过来
 - 💌 侧栏的校园寄语可以随机、固定，或者自己写两行。比如「今天的任务是考完」和「然后去吃顿好的！」🍜
 - 🎛️ 交互动效默认「增强」，旧版「轻量」升级时会调为增强一次。喜欢安静就改回去，之后会记住你的选择。原来关闭的保持关闭，系统和应用的减少动态效果优先
 
@@ -193,7 +229,7 @@
 
 ## 🛠️ 在本机运行公开源码
 
-> 下面的构建命令适用于仓库中的 **v1.3.4 客户端代码**。v1.5.3 在这里更新使用文档和示例图，未同步新版客户端实现、教务拉取源码或服务端源码。自行构建不会得到与 v1.5.3 安装包相同的功能
+> 下面的构建命令适用于仓库中的 **v1.3.4 客户端代码**。v1.5.4 在这里更新使用文档和示例图，未同步新版客户端实现、教务拉取源码或服务端源码。自行构建不会得到与 v1.5.4 安装包相同的功能
 
 使用 Windows x64、Node.js 24、npm 和系统 .NET Framework 4 的 C# 编译器。项目使用 Electron、React、TypeScript 和 Vite
 
