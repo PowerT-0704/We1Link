@@ -7,36 +7,71 @@
 [![最新稳定版](https://img.shields.io/github/v/release/PowerT-0704/We1Link?style=flat-square&label=Stable&color=0c947e)](https://github.com/PowerT-0704/We1Link/releases/latest)
 [![累计下载](https://img.shields.io/github/downloads/PowerT-0704/We1Link/total?style=flat-square&label=Downloads&color=168d9a)](https://github.com/PowerT-0704/We1Link/releases)
 [![GitHub Stars](https://img.shields.io/github/stars/PowerT-0704/We1Link?style=flat-square&label=Stars&color=e3a03e)](https://github.com/PowerT-0704/We1Link/stargazers)
-[![Windows x64](https://img.shields.io/badge/Windows-x64-3976c1?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.0)
-[![v1.5.0 校验文件](https://img.shields.io/badge/v1.5.0-SHA--256-347f91?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.0/We1Link-Setup-1.5.0.exe.sha256)
+[![Windows x64](https://img.shields.io/badge/Windows-x64-3976c1?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.3)
+[![v1.5.3 校验文件](https://img.shields.io/badge/v1.5.3-SHA--256-347f91?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.3/We1Link-Setup-1.5.3.exe.sha256)
 [![MIT 许可](https://img.shields.io/badge/License-MIT-657a99?style=flat-square)](LICENSE)
 
-[**📥 下载 v1.5.0 · Windows x64**](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.0/We1Link-Setup-1.5.0.exe)　·　[**🎉 更新亮点**](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.0)　·　[**📖 使用指南**](docs/usage.md)　·　[**开发路线**](Roadmap.md)　·　[**💌 问题反馈**](https://github.com/PowerT-0704/We1Link/issues)　·　[**作者主页**](https://github.com/PowerT-0704)
+[**📥 下载 v1.5.3 · Windows x64**](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.3/We1Link-Setup-1.5.3.exe)　·　[**🎉 更新亮点**](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.3)　·　[**📖 使用指南**](docs/usage.md)　·　[**开发路线**](Roadmap.md)　·　[**💌 问题反馈**](https://github.com/PowerT-0704/We1Link/issues)　·　[**作者主页**](https://github.com/PowerT-0704)
 
 </div>
 
-## 🦖 [v1.5.0 · 智慧教务](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.0)　小恐龙陪你过期末啦！(｡･ω･｡)ﾉ♡
+## 🦖 [v1.5.3 · 桌面课表](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.3)　Win+D，早八在哪儿？
 
-**「明天有早八吗？」「高数坐几号？」「现在大晴天，下午带不带伞呀？」**
+**「刚看过，在甲楼！」**　「甲楼几零几？」　「……等一下，我再打开看看。」Σ(っ °Д °;)っ
 
-以前，微连在寝室帮你连校园网。现在，展开侧栏的 **「校园服务」**，小恐龙还会陪你看课表、找考场，顺便惦记一下你下课那会儿的天气 🌤️
+这次小恐龙把课表搬到桌面啦！(｡･ω･｡)ﾉ♡
 
-> 📦 **来装微连的同学**　请下载 [Windows x64 安装程序](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.0/We1Link-Setup-1.5.0.exe) 和 [校验文件](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.0/We1Link-Setup-1.5.0.exe.sha256)。GitHub 自动生成的 Source code 压缩包不含教务拉取源码，完整功能请使用安装版
+在 **校园服务 → 个人课表 → 桌面课表** 打开 **「在桌面上显示」**，按 <kbd>Win</kbd> + <kbd>D</kbd> 就能看。微连留在托盘里就行，不用另外装插件 🎒
 
-### 📚 早八在哪儿？让我再看一眼 (つω－)｡oO
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <picture>
+        <source media="(prefers-reduced-motion: reduce)" srcset="docs/gallery/desktop-crystal.webp" />
+        <img src="docs/gallery/desktop-weeks.webp" width="100%" alt="清透玻璃课表锁定中，从第 17 周翻到第 18 周，点中间周数回本周，周六考试列重新展开" />
+      </picture>
+      <br /><b>🫧 清透玻璃</b><br /><sub>锁着也能翻周</sub>
+    </td>
+    <td width="50%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/desktop-violet.webp" />
+        <img src="docs/gallery/desktop-pink.webp" width="100%" alt="新拟态桌面课表，课程统一底色，周六的今天标记和高数考试使用强调色" />
+      </picture>
+      <br /><b>🍡 新拟态</b><br /><sub>今天和考试高亮</sub>
+    </td>
+  </tr>
+</table>
+
+<sub>上图使用示例课表和绘制的背景，指针演示切周。可单独看 [静态玻璃](docs/gallery/desktop-crystal.webp) · [7 秒切周动图](docs/gallery/desktop-weeks.webp) · [樱花粉](docs/gallery/desktop-pink.webp) · [香芋紫](docs/gallery/desktop-violet.webp)</sub>
+
+- **📅 偷看一眼下周**　点周数两侧的箭头，点中间的周数回到「跟随本周」。桌面翻周，主窗口还留在刚才那一周
+- **🔒 给桌面图标让个路**　拖动日期摆好位置，点锁。切周和解锁照常用，其余区域可以直接点到下方的图标
+- **🌤️ 周末有安排才展开**　默认周一到周五。看左图，周六有一场高数，翻到下一周就又是五列啦！想给周末留个位置也能手动常驻
+- **🎨 给壁纸留点空间**　清透玻璃可调底色、透明度和字色。新拟态记得你在微连选的配色和明暗偏好。两款都能直接截图，分享前记得遮好行程 ฅ(•ω•)ฅ
+
+[🪟 周视图、今日视图与锁定](docs/usage.md#desktop)　·　[🎛️ 材质和全屏设置](docs/gallery/desktop-optics.png)　·　[🧪 这版测了什么](Roadmap.md#verification-153)
+
+> 📦 **来装微连的同学**　下载 [Windows x64 安装程序](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.3/We1Link-Setup-1.5.3.exe) 和 [校验文件](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.3/We1Link-Setup-1.5.3.exe.sha256)。安装包未签名，升级前请从托盘退出旧版。GitHub 自动生成的 Source code 压缩包不含教务拉取源码，请使用安装版体验完整功能
+
+### 📝 考试也来课表里报到啦！( •̀ᴗ•́ )و
+
+周六 **09:00–11:00** 的高数考试，从第二节开始，跨过大课间，正好在第三节结束。点个人课表里的考试卡能看到考场和座位号，出发前记得再核对「砚湖易办」🍀
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/campus-week-dark.png" />
-    <img src="docs/gallery/campus-week.png" width="100%" alt="微连个人课表，七列展示整周课程，周六是今天所以保留完整列宽，空周日收窄" />
+    <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/timetable-night.webp" />
+    <img src="docs/gallery/timetable-day.webp" width="100%" alt="个人课表第 17 周，周六上午 9 点至 11 点的高等数学考试带独立的主题色标题栏和细流光" />
   </picture>
   <br />
-  <sub>🌸 浅色页面展示樱花粉 · 🌙 深色页面展示香芋紫　·　以下课表、考试和天气截图均为模拟数据</sub>
+  <sub>🌸 浅色页面展示樱花粉 · 🌙 深色页面展示香芋紫　·　课表、考试和天气截图均为模拟数据</sub>
 </p>
+
+- ✨ **考试卡跟着主题换色**　增强动效下，每场已确认、尚未结束的考试都会沿边缘流光。主窗滚动、桌面拖动时，光点接着走。减少动态效果后仍有考试标签
+- 🎚️ **两处各调各的**　[个人课表](docs/gallery/exam-rim.png)默认 2 px、6 秒一圈，[桌面课表](docs/gallery/desktop-optics.png)默认 1.6 px、7 秒一圈。喜欢慢一点就把每圈秒数调大，随时可以单独重置
 
 - 📅 **一周摊开看**　每次打开都回到本周，今天整列亮起来。点周次就能挑选教学周，2026–2027 学年第一学期的 20 周刚好排成 5 列 × 4 行
 - 🕗 **五个时段 / 十个小节**　两种排法随你切。每小节 45 分钟，连堂中间那 5 分钟的快乐，也给你算进去啦 ( •̀ᴗ•́ )و
-- 📍 **抬眼找教室，点开看详情**　课名、地点留在卡片上，点开能看老师、分节时间和学校提供的学分学时。周末有课就留足位置，窗口缩小时星期和日期分两行排
+- 📍 **抬眼找教室，点开看详情**　课名、地点留在卡片上，点开能看老师、分节时间和学校提供的学分学时。周末有课或考试就留足位置，窗口缩小时星期和日期分两行排
 
 [🔎 看看课间还剩几分钟](docs/gallery/campus-class.png)　·　[🪟 看看周末有课的小窗口](docs/gallery/campus-week-small.png)　·　[📖 登录与同步设置](docs/usage.md#academic)
 
@@ -72,7 +107,7 @@
 
 ## 🚀 第一次连接
 
-1. **📥 安装微连**　下载 [We1Link-Setup-1.5.0.exe](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.0/We1Link-Setup-1.5.0.exe)。安装包未签名，请先[核对 SHA-256](docs/usage.md#verify)。升级时请先从托盘退出旧版
+1. **📥 安装微连**　下载 [We1Link-Setup-1.5.3.exe](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.3/We1Link-Setup-1.5.3.exe)。安装包未签名，请先[核对 SHA-256](docs/usage.md#verify)。升级时请先从托盘退出旧版
 2. **👤 填写校园网账号**　首次使用需阅读隐私说明、选择[统计范围](docs/usage.md#privacy)并勾选参与在线守护统计，之后可在设置中退出。输入学号、校园网密码并选择宿舍运营商。也可直接粘贴带 `@ct`、`@cm` 或 `@cu` 的账号。只用免费网时，选择「仅使用免费校园网」
 3. **📶 接入校园网**　插入宿舍网线或选择无线接入。宿舍 Wi-Fi 需先由 Windows 保存，开放的 `CDUTYB-WEB` 可以直接尝试连接。选择「保存并开始」，按首页提示点击「连接校园网」，首次使用宿舍网络时请核对并确认网络
 4. **🎓 想看课表？**　打开「校园服务 → 个人课表」或「考试安排」，用学号和教务密码登录。校园网和教务分开登录，校方要求验证时按页面提示完成即可
@@ -96,12 +131,14 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/glass-dark.webp" />
-    <img src="docs/gallery/glass-light.webp" width="100%" alt="微连连接概览，显示认证状态、小恐龙和连接偏好" />
+    <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/home-glass-night.webp" />
+    <img src="docs/gallery/home-glass-day.webp" width="100%" alt="微连连接概览，显示认证状态、小恐龙和连接偏好" />
   </picture>
   <br />
   <sub>玻璃拟态 · 霜白与夜雾　｜　页面截图使用模拟数据</sub>
 </p>
+
+🪄 **首页的小变化**　玻璃拟态里，「自动、仅有线、无线守护」共用一条底槽，选中项亮起来。四套外观里，滚动页面时连接方案卡的流光会接着走，整张卡片滚出画面后再休息一下 ( ˘ω˘ )
 
 ## 🖥️ 看看哪些设备还在线
 
@@ -119,9 +156,9 @@
 
 在「应用设置 → 界面外观」里切换主题和配色。新安装和原经典主题默认使用新拟态。新拟态、现代渐变和玻璃拟态分别记住浅色、深色或跟随系统的选择。点击缩略图可查看大图
 
-| [![新拟态雾霾蓝](docs/gallery/neumorphic-light.webp)](docs/gallery/neumorphic-light.webp) | [![玻璃拟态夜景](docs/gallery/glass-dark.webp)](docs/gallery/glass-dark.webp) |
+| [![新拟态雾霾蓝](docs/gallery/neumorphic-light.webp)](docs/gallery/neumorphic-light.webp) | [![玻璃拟态夜景](docs/gallery/home-glass-night.webp)](docs/gallery/home-glass-night.webp) |
 | :---: | :---: |
-| **新拟态 · 默认**<br>雾霾蓝、[樱花粉](docs/gallery/neumorphic-pink-dark.webp)和香芋紫 | **玻璃拟态 · 夜雾**<br>也可选择[霜白](docs/gallery/glass-light.webp)或跟随系统 |
+| **新拟态 · 默认**<br>雾霾蓝、[樱花粉](docs/gallery/neumorphic-pink-dark.webp)和香芋紫 | **玻璃拟态 · 夜雾**<br>也可选择[霜白](docs/gallery/home-glass-day.webp)或跟随系统 |
 | [![现代渐变深色主题](docs/gallery/gradient-dark.webp)](docs/gallery/gradient-dark.webp) | [![液态玻璃主题](docs/gallery/liquid-light.webp)](docs/gallery/liquid-light.webp) |
 | **现代渐变 · 深色**<br>江面与双塔桥，也可以切换到[浅色](docs/gallery/gradient-light.webp) | **液态玻璃 · 冰川银蓝**<br>侧栏和顶栏透出桌面底色 |
 
@@ -146,6 +183,7 @@
 
 ## 🔐 账号与隐私
 
+- **桌面课表**　默认关闭。开启后，桌面上的课名、地点、日期和考试时间能被截进画面。锁定只控制鼠标穿透，投屏或录屏前可从托盘关闭课表
 - **教务登录**　默认勾选「记住登录信息并自动续期」，登录信息及课表、考试记录在本机加密保存。共用电脑请取消勾选，用完选「退出教务并清除记录」。仅取消记住，已同步的课表和考试仍可查看
 - **天气提醒**　天气默认开启，无需设备定位。查看天气时读取所选地点和宜宾校区的天气，课表联动在本机完成，天气请求不带账号、课表或安装标识。可在「应用设置 → 宜宾天气」关闭
 
@@ -155,7 +193,7 @@
 
 ## 🛠️ 在本机运行公开源码
 
-> 下面的构建命令适用于仓库中的 **v1.3.4 客户端代码**。v1.5.0 在这里更新使用文档和示例图，未同步新版客户端实现、教务拉取源码或后台源码。自行构建不会得到与 v1.5.0 安装包相同的功能
+> 下面的构建命令适用于仓库中的 **v1.3.4 客户端代码**。v1.5.3 在这里更新使用文档和示例图，未同步新版客户端实现、教务拉取源码或服务端源码。自行构建不会得到与 v1.5.3 安装包相同的功能
 
 使用 Windows x64、Node.js 24、npm 和系统 .NET Framework 4 的 C# 编译器。项目使用 Electron、React、TypeScript 和 Vite
 
