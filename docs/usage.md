@@ -1,14 +1,14 @@
 # 微连使用指南
 
-[返回首页](../README.md) · [下载 v1.5.4](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.4) · [首次设置](#first-run) · [课表与考试](#academic) · [桌面课表](#desktop) · [宜宾天气](#weather) · [无线偏好](#wifi) · [宿舍切网](#handoff) · [在线设备](#devices) · [恢复守护](#auto) · [交互动效](#motion) · [提交问题](https://github.com/PowerT-0704/We1Link/issues)
+[返回首页](../README.md) · [下载 v1.5.6](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.6) · [首次设置](#first-run) · [课表与考试](#academic) · [桌面课表](#desktop) · [教室查询](#classrooms) · [洗衣查询](#laundry) · [宜宾天气](#weather) · [无线偏好](#wifi) · [宿舍切网](#handoff) · [在线设备](#devices) · [恢复守护](#auto) · [交互动效](#motion) · [提交问题](https://github.com/PowerT-0704/We1Link/issues)
 
 <a id="verify"></a>
 ## 下载安装与校验
 
-在 Windows x64 上，将 v1.5.4 的[安装程序](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.4/We1Link-Setup-1.5.4.exe)和[校验文件](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.4/We1Link-Setup-1.5.4.exe.sha256)保存到同一目录。在该目录打开 PowerShell，执行下列命令。
+在 Windows x64 上，将 v1.5.6 的[安装程序](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.6/We1Link-Setup-1.5.6.exe)和[校验文件](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.6/We1Link-Setup-1.5.6.exe.sha256)保存到同一目录。在该目录打开 PowerShell，执行下列命令。
 
 ```powershell
-$file = 'We1Link-Setup-1.5.4.exe'
+$file = 'We1Link-Setup-1.5.6.exe'
 $expected = ((Get-Content -LiteralPath "$file.sha256" -Raw) -split '\s+')[0]
 $actual = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
 $actual -eq $expected
@@ -112,6 +112,49 @@ $actual -eq $expected
 - 托盘运行也会检查，彻底退出或电脑休眠时停止。恢复运行后，错过多轮只补查一次
 - 进入考试页的核对独立进行，暂停定时同步仍会核对考试，也不会推迟下一轮课表更新
 - 登录失效时，可以先点「稍后处理」查看缓存，等方便时再登录
+
+<a id="classrooms" name="classrooms"></a>
+## 📚 教室占用查询
+
+**校园服务 → 教室占用查询**　沿用砚湖易办登录。默认打开宜宾校区今天的安排，空着搜索框也能看。选好校区、教学周和日期，别把不同星期的空闲数放在一起比较哦 🔎
+
+| 想做什么 | 怎么点 |
+| --- | --- |
+| 🌙 找晚自习教室 | 点「今晚自习」筛选 9–11 节。临时想去看看，可以试「现在有空」或「下一节有空」 |
+| 📖 下午连坐两段 | 依次点亮 5–6 节、7–8 节。两个时段都空闲才会留下。再点一次可取消该列 |
+| 🏫 在附近找 | 输入 `甲A10`、楼栋或实验室名称。简称可能匹配多间，已知完整编号时可打开「精确匹配」 |
+| 👥 按人数找 | 打开「筛选」，选楼栋、楼层、上课座位或考试座位，再填最少座位数。连续空闲按五个教学时段计算，午间另查 |
+| 📅 确认什么时候要走 | 选「详细」看上课、考试、借用等原因，点任意格子打开全天安排。表头的空闲数随当前筛选结果变化 |
+
+[![教室查询示例，输入甲A10，选择两个下午时段](gallery/classrooms-select.webp)](gallery/classrooms-select.webp)
+
+示例里有 **4 间** 同时满足两个条件。点开[甲A101 的全天安排](gallery/classrooms-day.webp)，下午可以自习，9–11 节有借用记录。没找到合适的教室？点「重置」会清空搜索和筛选，保留已选校区和日期。
+
+**数据多久更新一次？**　首次没有记录时自动查询。重访、切换校区或周次、按 Enter 时，已满 1 分钟的记录会重新核对。页面持续在前台时每 5 分钟检查，离开页面或窗口失焦时暂停。可用右上角刷新按钮重新查。缓存满 10 分钟会标明过期，查询失败时请看上次成功时间。
+
+> 🚪 课表空闲不保证教室开放或现场无人。「待确认」不能当作空闲，出发前请留意现场和校方临时安排
+
+<a id="laundry" name="laundry"></a>
+## 🧺 洗衣机空闲查询
+
+**校园服务 → 洗衣机空闲查询**　查看宜宾校区设备，无需填写洗衣账号。微连只提供查询。扫码使用、支付和订单仍在原洗衣服务里完成。
+
+1. 📌 **把常去的地方记下来**　[选 B3 栋和 2 楼](gallery/laundry-pin.webp)，点「保存常看位置」。也可「暂不设置」。临时换楼、切到三楼或搜索都不会改掉常看。点「回到常看」返回，点右上角已保存的位置可修改或清除
+2. 🫧 **选洗衣机或烘干机**　两类设备分开统计。点「仅看空闲」隐藏其他状态。没有收录设备时，换个楼层或设备类型看看
+3. 🔍 **搜原贴号**　`3-2-2` 对应 B3 栋 2 楼 2 号洗衣机。搜索会跨楼栋和两类设备，按完整贴号匹配。纯数字也会兼顾前导零，搜 `32` 时可能看到 `032`
+4. 🕒 **看采集时间**　运行中的剩余时间是估计值。估计时间到了，还要等设备状态更新。故障时点开详情查看提示，建议换一台
+
+[![同一个 032 对应两栋楼，需核对楼栋和贴机编号](gallery/laundry-number.webp)](gallery/laundry-number.webp)
+
+**B4、B5 为什么显示「楼层待补充」？** B4 有些设备没写楼层，剩下的都标为一楼。B5 的设备也全标为一楼。暂时按整栋展示，两栋的 `032` 是不同设备。看清贴号后，在[详情](gallery/laundry-location.webp)点「复制位置反馈模板」，填好实际楼层、方位和核对日期，在首页「给开发者留言」里自行提交。只复制不会发送，不必附订单、姓名或寝室号 💌
+
+| 界面提示 | 怎么看 |
+| --- | --- |
+| 空闲、运行中、故障等 | 代表最近一次有效采集时的情况。刷新读取的是共享记录，设备状态以现场为准 |
+| 更新延迟 | 数据年龄达到 90 秒，先隐藏状态、故障和估时，只保留位置 |
+| 数据过期 | 满 5 分钟标记过期。满 24 小时撤下旧位置。没有记录不等于所有设备都在使用 |
+
+网页与文档里的教室、洗衣机画面均使用模拟数据。安装版的搜索和筛选在本机完成，查看洗衣记录不会向洗衣服务提交你的贴号搜索词。
 
 <a id="weather"></a>
 ## 🌤️ 宜宾天气与上下课提醒
