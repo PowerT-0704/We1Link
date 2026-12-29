@@ -7,20 +7,47 @@
 [![最新稳定版](https://img.shields.io/github/v/release/PowerT-0704/We1Link?style=flat-square&label=Stable&color=0c947e)](https://github.com/PowerT-0704/We1Link/releases/latest)
 [![累计下载](https://img.shields.io/github/downloads/PowerT-0704/We1Link/total?style=flat-square&label=Downloads&color=168d9a)](https://github.com/PowerT-0704/We1Link/releases)
 [![GitHub Stars](https://img.shields.io/github/stars/PowerT-0704/We1Link?style=flat-square&label=Stars&color=e3a03e)](https://github.com/PowerT-0704/We1Link/stargazers)
-[![Windows x64](https://img.shields.io/badge/Windows-x64-3976c1?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.6)
-[![v1.5.6 校验文件](https://img.shields.io/badge/v1.5.6-SHA--256-347f91?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.6/We1Link-Setup-1.5.6.exe.sha256)
+[![Windows x64](https://img.shields.io/badge/Windows-x64-3976c1?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.10)
+[![v1.5.10 校验文件](https://img.shields.io/badge/v1.5.10-SHA--256-347f91?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.10/We1Link-Setup-1.5.10.exe.sha256)
 [![MIT 许可](https://img.shields.io/badge/License-MIT-657a99?style=flat-square)](LICENSE)
 
-[**📥 下载 v1.5.6 · Windows x64**](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.6/We1Link-Setup-1.5.6.exe)　·　[**🎉 更新亮点**](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.6)　·　[**📖 使用指南**](docs/usage.md)　·　[**开发路线**](Roadmap.md)　·　[**💌 问题反馈**](https://github.com/PowerT-0704/We1Link/issues)　·　[**作者主页**](https://github.com/PowerT-0704)
+[**📥 下载 v1.5.10 · Windows x64**](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.10/We1Link-Setup-1.5.10.exe)　·　[**🎉 更新亮点**](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.10)　·　[**📖 使用指南**](docs/usage.md)　·　[**开发路线**](Roadmap.md)　·　[**💌 问题反馈**](https://github.com/PowerT-0704/We1Link/issues)　·　[**作者主页**](https://github.com/PowerT-0704)
 
 </div>
 
-## 🦖 [v1.5.6 · 教室有空吗？洗衣机呢？](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.6)
+## 🦖 [v1.5.10 · 衣服洗好啦，记得来接它！🧺🔔](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.10)
 
-**「下午没课，想找个地方从两点半坐到六点」** 📚<br />
-**「晚上洗衣服，不想端着盆下楼又端上来」** 🧺
+**「还有 8 分钟，刚好够我再写一道题。」** ✍️<br />
+**「题写完了。等等……我的衣服呢？！」** Σ(っ °Д °;)っ
 
-这两件事，现在都可以先问问小恐龙啦！(｡･ω･｡)ﾉ♡　打开 **「校园服务」**，这次多了两个入口。上个公开版是 v1.5.4，下载一次就能把 v1.5.5 的教室查询和 v1.5.6 的洗衣查询一起带走。
+这次我给小恐龙配了一只小闹钟。打开 **校园服务 → 洗衣机空闲查询**，搜机身上的贴号，核对楼栋和设备类型，点 **「结束时提醒我」**。洗衣、烘干都能记，衣架就拜托你带上啦！(๑•̀ㅂ•́)و✧
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/gallery/laundry-reminder.png"><img src="docs/gallery/laundry-reminder.png" width="100%" alt="B3 栋三楼洗衣机 3-3-5 预计还剩 8 分钟，可手动修改提醒时间" /></a>
+      <br /><b>⏱️ 还剩几分钟？</b><br /><sub>有可靠估时就帮你填好，也可以自己改。到点后记得现场确认</sub>
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/gallery/laundry-reminders.png"><img src="docs/gallery/laundry-reminders.png" width="100%" alt="取衣提醒列表中一台洗衣机和一台烘干机分别计时，可独立取消" /></a>
+      <br /><b>🔔 两台机器一起用也行</b><br /><sub>从页面右上角查看或取消。提醒只保存在这台电脑上</sub>
+    </td>
+  </tr>
+</table>
+
+<sub>两张图均为模拟设备。保持微连运行，缩到托盘也能提醒。电脑唤醒或重开微连时，只补发迟到不超过 15 分钟的提醒。</sub>
+
+### 🫧 这回不用隔一会儿就拖一下窗口了
+
+- **洗衣页放在旁边，安心写作业。** 微连窗口可见时，切到别的软件也会继续更新。最小化、隐藏到托盘或切走页面后暂停查询，已设提醒照常计时。
+- **查教室遇到短暂网络波动。** 首次打开没有缓存时，留在前台就会自动补查一次。需要重新登录时会给出提示。
+- **昨晚接着 USB 供网？** 守护会继续检查宿舍有线网口。有昨夜节能记录时，点「连接概览」上的摘要就能看到恢复经过。
+
+[🔔 取衣提醒指南](docs/usage.md#pickup)　·　[🌙 开机与夜间守护](docs/usage.md#auto)　·　[🧪 本版验证](Roadmap.md#verification-1510)
+
+上个公开版是 **v1.5.6**。v1.5.7、v1.5.8、v1.5.9 的改进已经一起装进 v1.5.10，直接升级即可。
+
+### 📚 还没试过校园服务？从这里开始
 
 <table>
   <tr>
@@ -56,7 +83,7 @@
 
 **搜 `032` 怎么出来两台？** B4 和 B5 可能贴着[同一个号码](docs/gallery/laundry-number.webp)。两栋的楼层资料还不够准，暂时按整栋看。知道具体位置的同学，可以从[设备详情](docs/gallery/laundry-location.webp)复制模板，填好后在首页「给开发者留言」里发给我。谢谢你帮小恐龙认路！🥹🫶
 
-[🏫 教室筛选图解](docs/usage.md#classrooms)　·　[🫧 楼层、贴号与更新延迟](docs/usage.md#laundry)　·　[🧪 本版验证](Roadmap.md#verification-156)　·　[📋 历次更新](CHANGELOG.md)
+[🏫 教室筛选图解](docs/usage.md#classrooms)　·　[🫧 楼层、贴号与更新延迟](docs/usage.md#laundry)　·　[🧪 本版验证](Roadmap.md#verification-1510)　·　[📋 历次更新](CHANGELOG.md)
 
 <details>
 <summary>🎒 初次使用？展开看学号带入、头像和桌面配色</summary>
@@ -131,9 +158,9 @@
 - **🌤️ 周末有安排才展开**　默认周一到周五。看左图，周六有一场高数，翻到下一周就又是五列啦！想给周末留个位置也能手动常驻
 - **🎨 给壁纸留点空间**　清透玻璃可调底色、透明度和字色。新拟态可以跟随微连，也能单独选色。两款都能直接截图，分享前记得遮好行程 ฅ(•ω•)ฅ
 
-[🪟 周视图、今日视图与锁定](docs/usage.md#desktop)　·　[🎛️ 材质和全屏设置](docs/gallery/desktop-optics.png)　·　[🧪 本版验证范围](Roadmap.md#verification-156)
+[🪟 周视图、今日视图与锁定](docs/usage.md#desktop)　·　[🎛️ 材质和全屏设置](docs/gallery/desktop-optics.png)　·　[🧪 本版验证范围](Roadmap.md#verification-1510)
 
-> 📦 **来装微连的同学**　下载 [Windows x64 安装程序](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.6/We1Link-Setup-1.5.6.exe) 和 [校验文件](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.6/We1Link-Setup-1.5.6.exe.sha256)。安装包未签名，升级前请从托盘退出旧版。GitHub 自动生成的 Source code 压缩包不含教务拉取源码，请使用安装版体验完整功能
+> 📦 **来装微连的同学**　下载 [Windows x64 安装程序](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.10/We1Link-Setup-1.5.10.exe) 和 [校验文件](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.10/We1Link-Setup-1.5.10.exe.sha256)。安装包未签名，升级前请从托盘退出旧版。GitHub 自动生成的 Source code 压缩包不含教务拉取源码，请使用安装版体验完整功能
 
 ### 📝 考试也来课表里报到啦！( •̀ᴗ•́ )و
 
@@ -189,7 +216,7 @@
 
 ## 🚀 第一次连接
 
-1. **📥 安装微连**　下载 [We1Link-Setup-1.5.6.exe](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.6/We1Link-Setup-1.5.6.exe)。安装包未签名，请先[核对 SHA-256](docs/usage.md#verify)。升级时请先从托盘退出旧版
+1. **📥 安装微连**　下载 [We1Link-Setup-1.5.10.exe](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.10/We1Link-Setup-1.5.10.exe)。安装包未签名，请先[核对 SHA-256](docs/usage.md#verify)。升级时请先从托盘退出旧版
 2. **👤 填写校园网账号**　首次使用需阅读隐私说明、选择[统计范围](docs/usage.md#privacy)并勾选参与在线守护统计，之后可在设置中退出。输入学号、校园网密码并选择宿舍运营商。也可直接粘贴带 `@ct`、`@cm` 或 `@cu` 的账号。只用免费网时，选择「仅使用免费校园网」
 3. **🦖 接着设置教务**　外观下方可选本机头像。点「保存并继续」，用教务密码登录砚湖易办。校方要求验证时按提示完成。暂时没网就点「稍后登录」，联网后到「校园服务 → 个人课表」补上
 4. **📶 接入校园网**　插入宿舍网线或选择无线接入。宿舍 Wi-Fi 需先由 Windows 保存，开放的 `CDUTYB-WEB` 可以直接尝试连接。按首页提示点击「连接校园网」，首次使用宿舍网络时请核对并确认网络
@@ -266,7 +293,7 @@
 ## 🔐 账号与隐私
 
 - **教室占用**　使用本机教务登录查询，按账号、学期、校区和周次区分缓存。关键词和筛选条件只在本机处理
-- **洗衣查询**　读取宜宾校区共享记录，在本机筛选楼栋和贴号。常看位置保存在本机。复制位置模板不会自动发送，留言前请勿附订单和个人信息
+- **洗衣查询**　读取宜宾校区共享记录，在本机筛选楼栋和贴号。常看位置和取衣提醒保存在本机。复制位置模板不会自动发送，留言前请勿附订单和个人信息
 - **桌面课表**　默认关闭。开启后，桌面上的课名、地点、日期和考试时间能被截进画面。锁定只控制鼠标穿透，投屏或录屏前可从托盘关闭课表
 - **教务登录**　默认勾选「记住登录信息并自动续期」，登录信息及课表、考试记录在本机加密保存。共用电脑请取消勾选，用完选「退出教务并清除记录」。仅取消记住，已同步的课表和考试仍可查看
 - **天气提醒**　天气默认开启，无需设备定位。查看天气时读取所选地点和宜宾校区的天气，课表联动在本机完成，天气请求不带账号、课表或安装标识。可在「应用设置 → 宜宾天气」关闭
@@ -277,7 +304,7 @@
 
 ## 🛠️ 在本机运行公开源码
 
-> 下面的构建命令适用于仓库中的 **v1.3.4 客户端代码**。v1.5.6 在这里更新使用文档和示例图，未同步新版客户端实现、教务拉取源码或服务端源码。自行构建不会得到与 v1.5.6 安装包相同的功能
+> 下面的构建命令适用于仓库中的 **v1.3.4 客户端代码**。v1.5.10 在这里更新使用文档和示例图，未同步新版客户端实现、教务拉取源码或服务端源码。自行构建不会得到与 v1.5.10 安装包相同的功能
 
 使用 Windows x64、Node.js 24、npm 和系统 .NET Framework 4 的 C# 编译器。项目使用 Electron、React、TypeScript 和 Vite
 
