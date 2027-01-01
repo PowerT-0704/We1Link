@@ -7,45 +7,75 @@
 [![最新稳定版](https://img.shields.io/github/v/release/PowerT-0704/We1Link?style=flat-square&label=Stable&color=0c947e)](https://github.com/PowerT-0704/We1Link/releases/latest)
 [![累计下载](https://img.shields.io/github/downloads/PowerT-0704/We1Link/total?style=flat-square&label=Downloads&color=168d9a)](https://github.com/PowerT-0704/We1Link/releases)
 [![GitHub Stars](https://img.shields.io/github/stars/PowerT-0704/We1Link?style=flat-square&label=Stars&color=e3a03e)](https://github.com/PowerT-0704/We1Link/stargazers)
-[![Windows x64](https://img.shields.io/badge/Windows-x64-3976c1?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.10)
-[![v1.5.10 校验文件](https://img.shields.io/badge/v1.5.10-SHA--256-347f91?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.10/We1Link-Setup-1.5.10.exe.sha256)
+[![Windows x64](https://img.shields.io/badge/Windows-x64-3976c1?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/tag/v1.7.2)
+[![v1.7.2 校验文件](https://img.shields.io/badge/v1.7.2-SHA--256-347f91?style=flat-square)](https://github.com/PowerT-0704/We1Link/releases/download/v1.7.2/We1Link-Setup-1.7.2.exe.sha256)
 [![MIT 许可](https://img.shields.io/badge/License-MIT-657a99?style=flat-square)](LICENSE)
 
-[**📥 下载 v1.5.10 · Windows x64**](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.10/We1Link-Setup-1.5.10.exe)　·　[**🎉 更新亮点**](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.10)　·　[**📖 使用指南**](docs/usage.md)　·　[**开发路线**](Roadmap.md)　·　[**💌 问题反馈**](https://github.com/PowerT-0704/We1Link/issues)　·　[**作者主页**](https://github.com/PowerT-0704)
+[**📥 下载 v1.7.2 · Windows x64**](https://github.com/PowerT-0704/We1Link/releases/download/v1.7.2/We1Link-Setup-1.7.2.exe)　·　[**🎉 更新亮点**](https://github.com/PowerT-0704/We1Link/releases/tag/v1.7.2)　·　[**🌐 官网体验**](https://we1link.wus21165.chatgpt.site/)　·　[**📖 使用指南**](docs/usage.md)　·　[**开发路线**](Roadmap.md)　·　[**💌 问题反馈**](https://github.com/PowerT-0704/We1Link/issues)　·　[**作者主页**](https://github.com/PowerT-0704)
 
 </div>
 
-## 🦖 [v1.5.10 · 衣服洗好啦，记得来接它！🧺🔔](https://github.com/PowerT-0704/We1Link/releases/tag/v1.5.10)
+[**v1.7.2 · 宿舍有线守护与四科期末题库**](https://github.com/PowerT-0704/We1Link/releases/tag/v1.7.2)　·　[从 v1.5.10 升级，看看这几版一起带来的变化](CHANGELOG.md#release-172)
 
-**「还有 8 分钟，刚好够我再写一道题。」** ✍️<br />
-**「题写完了。等等……我的衣服呢？！」** Σ(っ °Д °;)っ
+**手机还在给电脑供网，宿舍有线能自己接上吗？** 🔌
 
-这次我给小恐龙配了一只小闹钟。打开 **校园服务 → 洗衣机空闲查询**，搜机身上的贴号，核对楼栋和设备类型，点 **「结束时提醒我」**。洗衣、烘干都能记，衣架就拜托你带上啦！(๑•̀ㅂ•́)و✧
+可以把 USB 留着。开启断线自动重连后，微连会单独检查已记住的宿舍有线。遇到校方没说明原因的拒绝，约一分钟后再查，确认未登录才补试。关闭 USB 共享时，即使网线和地址没变，也会再核对一次。遇到密码错误、账号限制或验证码，请先按校方提示处理。
+
+[🔎 看懂有线守护提示](docs/usage.md#wired)　·　[📸 看两张示例图](https://we1link.wus21165.chatgpt.site/#v1.7.2)　·　[📚 在线试做三道题](https://we1link.wus21165.chatgpt.site/#study)　·　[🧭 试用校园助手](https://we1link.wus21165.chatgpt.site/#assistant)
+
+## 📖 昨晚那道题，今天接着练 (ง •̀_•́)ง
+
+「昨天 C 语言写到一半，我切去背了两页史纲。现在还找得到那道题吗？」
+
+找得到。点开 **校园服务 → 期末题库**，在左上角切回 C 语言，再点 **继续练习**。题号、选项和没写完的程序草稿都在。哪怕今天没连上校园网，也能接着练。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/gallery/v171/assistant-dark.png" />
+  <img src="docs/gallery/v171/assistant.png" width="100%" alt="微连 v1.7.1 校园助手，网络守护、学校与维护者、期末题库位于首行，下方可查看课程、考试、常用洗衣机和逐小时天气" />
+</picture>
+
+**首页没有题库？** 维护者可以在考试周把入口放回校园助手，平日收起。侧栏一直能进，网络守护主页也能用。收起卡片时，正在做的题和你的记录都会保留。
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <a href="docs/gallery/laundry-reminder.png"><img src="docs/gallery/laundry-reminder.png" width="100%" alt="B3 栋三楼洗衣机 3-3-5 预计还剩 8 分钟，可手动修改提醒时间" /></a>
-      <br /><b>⏱️ 还剩几分钟？</b><br /><sub>有可靠估时就帮你填好，也可以自己改。到点后记得现场确认</sub>
+      <a href="docs/gallery/v171/study-home.png"><img src="docs/gallery/v171/study-home.png" width="100%" alt="期末题库单科首页，有顺序、随机和只练未做三个练习入口" /></a>
+      <br /><b>先选科目，再挑练法</b><br /><sub>顺序打基础，随机换换脑子，想补漏就选「只练未做」。错题在不同轮次连续答对两次后算掌握。</sub>
     </td>
     <td width="50%" valign="top">
-      <a href="docs/gallery/laundry-reminders.png"><img src="docs/gallery/laundry-reminders.png" width="100%" alt="取衣提醒列表中一台洗衣机和一台烘干机分别计时，可独立取消" /></a>
-      <br /><b>🔔 两台机器一起用也行</b><br /><sub>从页面右上角查看或取消。提醒只保存在这台电脑上</sub>
+      <a href="docs/gallery/v171/study-notice.png"><img src="docs/gallery/v171/study-notice.png" width="100%" alt="题库公示列出本期课程、适用范围和未来导入计划" /></a>
+      <br /><b>开练前，对一对老师画的重点</b><br /><sub>首次进入会看到题库公示。之后点右上角的「题库公示」也能再看。</sub>
     </td>
   </tr>
 </table>
 
-<sub>两张图均为模拟设备。保持微连运行，缩到托盘也能提醒。电脑唤醒或重开微连时，只补发迟到不超过 15 分钟的提醒。</sub>
+### 这次有你的课吗 (｡･ω･)ﾉﾞ
 
-### 🫧 这回不用隔一会儿就拖一下窗口了
+我先整理了 **大一上学期** 的四门课。题目有时效性，不同年级、专业和老师的考点可能不同。这里的练习不一定适合每位同学，请以本学期的课程要求和老师最新说明为准。
 
-- **洗衣页放在旁边，安心写作业。** 微连窗口可见时，切到别的软件也会继续更新。最小化、隐藏到托盘或切走页面后暂停查询，已设提醒照常计时。
-- **查教室遇到短暂网络波动。** 首次打开没有缓存时，留在前台就会自动补查一次。需要重新登录时会给出提示。
-- **昨晚接着 USB 供网？** 守护会继续检查宿舍有线网口。有昨夜节能记录时，点「连接概览」上的摘要就能看到恢复经过。
+| 课程 | 可练题数 | 可以怎么练 |
+| --- | ---: | --- |
+| 人工智能概论 | 575 | 按题型练习，也有 120 题原卷模拟 |
+| 中国近现代史纲要 | 1,399 | 搜关键词、查章节，长卷用分页答题卡跳题 |
+| 军事理论 | 196 | 收藏易混点，再按错题巩固 |
+| C 语言程序设计 | 854 | 747 道客观题和 107 道程序自评题，保留缺题原编号 |
+| **合计** | **3,024** | 每科分别保存进度、错题、收藏和练习记录 |
 
-[🔔 取衣提醒指南](docs/usage.md#pickup)　·　[🌙 开机与夜间守护](docs/usage.md#auto)　·　[🧪 本版验证](Roadmap.md#verification-1510)
+**想带自己的题来？** 我已经把模板导入、预览、查重和更多学期写进计划。现在的「导入记录」只能恢复学习进度。换电脑前记得到题库设置里导出备份呀 ( •̀ᴗ•́ )و
 
-上个公开版是 **v1.5.6**。v1.5.7、v1.5.8、v1.5.9 的改进已经一起装进 v1.5.10，直接升级即可。
+### 🦖 小恐龙这周还忙了些什么
+
+- **个人课表**　周视图旁可以切到日视图。点进课程详情，给常上的课选个好认的颜色。
+- **课表和教室**　切到别的软件写作业时，只要微连页面仍可见，已发起的只读查询可以继续。需要验证码或本人确认时，仍然要你出场。
+- **天气**　首页按宽度预览 4、6 或 8 个整点。用箭头向后翻，最多可以看到未来 24 小时。出行建议留在顶栏。
+- **洗衣**　查询页收到服务端的采集计划后，会显示还要等多久。取衣提醒单独计时，别把刷新倒计时当成洗完的时间哦 (≧▽≦)
+- **窗口与侧栏**　守护流光在窗口可见时继续播放。拖动、调整大小时保持进度，侧栏长距离跳转的第一下回弹也更轻了。
+
+<sub>界面图使用示例账号和模拟数据。微连由学生独立开发，与校方和网络服务商无官方隶属关系。</sub>
+
+[📖 期末题库](docs/usage.md#study)　·　[🦖 双主页](docs/usage.md#assistant)　·　[🔔 取衣提醒](docs/usage.md#pickup)　·　[🌙 昨夜网络](docs/usage.md#auto)　·　[🧪 本版验证](Roadmap.md#verification-172)
+
+[看看平日首页](docs/gallery/v171/assistant-regular.png)　·　[看看采集倒计时](docs/gallery/v171/live-laundry-clock.png)
 
 ### 📚 还没试过校园服务？从这里开始
 
@@ -83,7 +113,7 @@
 
 **搜 `032` 怎么出来两台？** B4 和 B5 可能贴着[同一个号码](docs/gallery/laundry-number.webp)。两栋的楼层资料还不够准，暂时按整栋看。知道具体位置的同学，可以从[设备详情](docs/gallery/laundry-location.webp)复制模板，填好后在首页「给开发者留言」里发给我。谢谢你帮小恐龙认路！🥹🫶
 
-[🏫 教室筛选图解](docs/usage.md#classrooms)　·　[🫧 楼层、贴号与更新延迟](docs/usage.md#laundry)　·　[🧪 本版验证](Roadmap.md#verification-1510)　·　[📋 历次更新](CHANGELOG.md)
+[🏫 教室筛选图解](docs/usage.md#classrooms)　·　[🫧 楼层、贴号与更新延迟](docs/usage.md#laundry)　·　[🧪 本版验证](Roadmap.md#verification-172)　·　[📋 历次更新](CHANGELOG.md)
 
 <details>
 <summary>🎒 初次使用？展开看学号带入、头像和桌面配色</summary>
@@ -158,9 +188,9 @@
 - **🌤️ 周末有安排才展开**　默认周一到周五。看左图，周六有一场高数，翻到下一周就又是五列啦！想给周末留个位置也能手动常驻
 - **🎨 给壁纸留点空间**　清透玻璃可调底色、透明度和字色。新拟态可以跟随微连，也能单独选色。两款都能直接截图，分享前记得遮好行程 ฅ(•ω•)ฅ
 
-[🪟 周视图、今日视图与锁定](docs/usage.md#desktop)　·　[🎛️ 材质和全屏设置](docs/gallery/desktop-optics.png)　·　[🧪 本版验证范围](Roadmap.md#verification-1510)
+[🪟 周视图、今日视图与锁定](docs/usage.md#desktop)　·　[🎛️ 材质和全屏设置](docs/gallery/desktop-optics.png)　·　[🧪 本版验证范围](Roadmap.md#verification-172)
 
-> 📦 **来装微连的同学**　下载 [Windows x64 安装程序](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.10/We1Link-Setup-1.5.10.exe) 和 [校验文件](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.10/We1Link-Setup-1.5.10.exe.sha256)。安装包未签名，升级前请从托盘退出旧版。GitHub 自动生成的 Source code 压缩包不含教务拉取源码，请使用安装版体验完整功能
+> 📦 **来装微连的同学**　下载 [Windows x64 安装程序](https://github.com/PowerT-0704/We1Link/releases/download/v1.7.2/We1Link-Setup-1.7.2.exe) 和 [校验文件](https://github.com/PowerT-0704/We1Link/releases/download/v1.7.2/We1Link-Setup-1.7.2.exe.sha256)。安装包未签名，升级前请从托盘退出旧版。GitHub 自动生成的 Source code 压缩包不含教务拉取源码，请使用安装版体验完整功能
 
 ### 📝 考试也来课表里报到啦！( •̀ᴗ•́ )و
 
@@ -210,13 +240,13 @@
 
 - 🧥 **气温比昨天高，怎么感觉更冷了？**　有同地点、昨天相近时刻的实况时，微连会把气温和体感分开比。穿衣建议优先看体感，也会留意早凉午暖和晚归降温
 - 🌦️ **今天几度，明天会下雨吗？**　看今日高低温、前后各 24 小时的实况与预报。[逐日天气](docs/gallery/campus-daily.png)默认展示前 3 天、今天和后 3 天，前后各可翻 7 天。历史实况逐日积累，缺哪天就留哪天，不拿预报冒充实况
-- 🏫 **校区天气跟着课走**　课前 45 分钟到课后 30 分钟，出门、换课、返程都看宜宾校区。当前周课表超过 24 小时未成功核实，就先用普通天气提醒。首页只放一句，点开看原因，不弹窗催你
+- 🏫 **校区天气跟着课走**　课前 45 分钟到课后 30 分钟，出门、换课、返程都看宜宾校区。当前周课表超过 24 小时未成功核实，就先用普通天气提醒。顶栏只放一句，点开看原因，不弹窗催你
 
 [🌈 看看天气怎么设置](docs/usage.md#weather)　·　[🗓️ 查看完整更新记录](CHANGELOG.md)
 
 ## 🚀 第一次连接
 
-1. **📥 安装微连**　下载 [We1Link-Setup-1.5.10.exe](https://github.com/PowerT-0704/We1Link/releases/download/v1.5.10/We1Link-Setup-1.5.10.exe)。安装包未签名，请先[核对 SHA-256](docs/usage.md#verify)。升级时请先从托盘退出旧版
+1. **📥 安装微连**　下载 [We1Link-Setup-1.7.2.exe](https://github.com/PowerT-0704/We1Link/releases/download/v1.7.2/We1Link-Setup-1.7.2.exe)。安装包未签名，请先[核对 SHA-256](docs/usage.md#verify)。升级时请先从托盘退出旧版
 2. **👤 填写校园网账号**　首次使用需阅读隐私说明、选择[统计范围](docs/usage.md#privacy)并勾选参与在线守护统计，之后可在设置中退出。输入学号、校园网密码并选择宿舍运营商。也可直接粘贴带 `@ct`、`@cm` 或 `@cu` 的账号。只用免费网时，选择「仅使用免费校园网」
 3. **🦖 接着设置教务**　外观下方可选本机头像。点「保存并继续」，用教务密码登录砚湖易办。校方要求验证时按提示完成。暂时没网就点「稍后登录」，联网后到「校园服务 → 个人课表」补上
 4. **📶 接入校园网**　插入宿舍网线或选择无线接入。宿舍 Wi-Fi 需先由 Windows 保存，开放的 `CDUTYB-WEB` 可以直接尝试连接。按首页提示点击「连接校园网」，首次使用宿舍网络时请核对并确认网络
@@ -293,6 +323,7 @@
 ## 🔐 账号与隐私
 
 - **教室占用**　使用本机教务登录查询，按账号、学期、校区和周次区分缓存。关键词和筛选条件只在本机处理
+- **期末题库**　进度、错题、收藏和草稿保存在本机。同一 Windows 用户下的微连账号共用学习记录。换电脑前请导出备份
 - **洗衣查询**　读取宜宾校区共享记录，在本机筛选楼栋和贴号。常看位置和取衣提醒保存在本机。复制位置模板不会自动发送，留言前请勿附订单和个人信息
 - **桌面课表**　默认关闭。开启后，桌面上的课名、地点、日期和考试时间能被截进画面。锁定只控制鼠标穿透，投屏或录屏前可从托盘关闭课表
 - **教务登录**　默认勾选「记住登录信息并自动续期」，登录信息及课表、考试记录在本机加密保存。共用电脑请取消勾选，用完选「退出教务并清除记录」。仅取消记住，已同步的课表和考试仍可查看
@@ -304,7 +335,7 @@
 
 ## 🛠️ 在本机运行公开源码
 
-> 下面的构建命令适用于仓库中的 **v1.3.4 客户端代码**。v1.5.10 在这里更新使用文档和示例图，未同步新版客户端实现、教务拉取源码或服务端源码。自行构建不会得到与 v1.5.10 安装包相同的功能
+> 下面的构建命令适用于仓库中的 **v1.3.4 客户端代码**。v1.7.2 在这里更新使用文档和示例图，未同步新版客户端实现、教务拉取源码或服务端源码。自行构建不会得到与 v1.7.2 安装包相同的功能
 
 使用 Windows x64、Node.js 24、npm 和系统 .NET Framework 4 的 C# 编译器。项目使用 Electron、React、TypeScript 和 Vite
 
